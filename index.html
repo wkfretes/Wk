@@ -68,6 +68,11 @@
   .catbtn.on{color:var(--txt);background:color-mix(in srgb,var(--c,var(--accent)) 16%,var(--panel));
     border-color:color-mix(in srgb,var(--c,var(--accent)) 60%,transparent)}
   .catbtn .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .cats.sub{margin:7px 0 0;gap:6px;align-items:center}
+  .cats.sub:empty{display:none}
+  .fil-label{font-size:11px;color:var(--muted2);font-weight:600;margin-right:3px}
+  .catbtn.sm{padding:5px 10px;font-size:12px}
+  .ocolor{margin-left:7px;color:var(--muted2);font-size:11px}
 
   /* controls */
   .controls{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0;align-items:center;position:sticky;top:60px;z-index:10;
@@ -179,6 +184,8 @@
   <div id="results" class="hide">
     <div class="stats" id="stats"></div>
     <div id="cats" class="cats"></div>
+    <div id="stors" class="cats sub"></div>
+    <div id="cols" class="cats sub"></div>
     <div class="controls">
       <input id="q" placeholder="Buscar modelo… (ex: 13 pro max, redmi, poco)" oninput="render()">
       <div class="seg">
@@ -338,6 +345,18 @@ function normKey(rec){
 const WA_LINK_RE=/(?:https?:\/\/)?(?:chat\.whatsapp\.com\/[A-Za-z0-9]+|wa\.me\/\d+)/i;
 const PREFIX_RE=/^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+?):\s?(.*)$/;
 function isPhone(s){ const d=s.replace(/\D/g,''); return d.length>=8 && /^\+?[\d ()\-]+$/.test(s.trim()); }
+const COLOR_MAP=[
+  [/night\s*sky|nigh\s*sky/,'Night Sky'],[/space\s*gr[ae]y|grafite|graphite|cinza|\bgr[ae]y\b/,'Grafite'],
+  [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
+  [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordo'],[/glacial|glacier/,'Glacial'],
+  [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
+  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/silver|prata/,'Prata'],
+  [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
+  [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
+  [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze']
+];
+function detectColor(line){ const l=line.toLowerCase();
+  for(const [re,name] of COLOR_MAP){ if(re.test(l)) return name; } return null; }
 function parse(text){
   let store=null, header=null, headerCond=null, section=null;
   const records=[]; const contacts={};
@@ -361,15 +380,16 @@ function parse(text){
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
     const model=parseModel(modelSrc);
     const lc=lineCond(line);
+    const col=detectColor(line);
     if(model && prices.length){
       const cond=lc || (model.brand==='iphone'?section:null) || brandDefault();
-      for(const p of prices) records.push({...model,price:p,store,cond,raw:line.trim()});
+      for(const p of prices) records.push({...model,price:p,store,cond,color:col,raw:line.trim()});
       header=model; headerCond=cond;
     } else if(model && !prices.length){
       header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault();
     } else if(prices.length && header){
       const cond=lc || headerCond || brandDefault();
-      for(const p of prices) records.push({...header,price:p,store,cond,raw:line.trim()});
+      for(const p of prices) records.push({...header,price:p,store,cond,color:col,raw:line.trim()});
     } else if(!prices.length && lc && header){
       headerCond=lc;
     }
@@ -379,7 +399,7 @@ function parse(text){
 }
 
 /* ---------- ESTADO / UI ---------- */
-let GROUPS=[]; let SORT='brand'; let CAT='Todas';
+let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas';
 let DETECTED_CONTACTS={}; let CARD_IDX={};
 let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
 const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
@@ -408,8 +428,9 @@ function run(keepView){
   document.getElementById('stats').innerHTML=
     stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
   updateHdrLive();
-  if(!keepView || !GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
-  buildCats();
+  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; }
+  else if(!GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
+  buildCats(); buildStors(); buildCols();
   document.getElementById('inputArea').classList.add('hide');
   document.getElementById('results').classList.remove('hide');
   render();
@@ -434,20 +455,49 @@ function buildCats(){
   document.getElementById('cats').innerHTML=html;
 }
 function setCat(c){ CAT=c; buildCats(); render(); }
+function storGB(s){ if(!s||s==='?') return 1e9; const m=s.match(/(\d+)(TB|GB)/i); if(!m) return 1e9; return (+m[1])*(/tb/i.test(m[2])?1024:1); }
+function buildStors(){
+  const el=document.getElementById('stors'); if(!el) return;
+  const counts={}; for(const g of GROUPS){ const s=g.storage||'?'; counts[s]=(counts[s]||0)+1; }
+  const present=Object.keys(counts).filter(s=>s!=='?').sort((a,b)=>storGB(a)-storGB(b));
+  if(present.length<2){ el.innerHTML=''; return; }
+  let html=`<span class="fil-label">Memória</span><button class="catbtn sm ${STOR==='Todas'?'on':''}" onclick="setStor('Todas')">Todas</button>`;
+  for(const s of present) html+=`<button class="catbtn sm ${STOR===s?'on':''}" onclick="setStor('${s}')">${s} <b>${counts[s]}</b></button>`;
+  el.innerHTML=html;
+}
+function setStor(s){ STOR=s; buildStors(); render(); }
+function buildCols(){
+  const el=document.getElementById('cols'); if(!el) return;
+  const counts={}; for(const g of GROUPS) for(const o of g.offers){ if(o.color) counts[o.color]=(counts[o.color]||0)+1; }
+  const present=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  if(!present.length){ el.innerHTML=''; return; }
+  let html=`<span class="fil-label">Cor</span><button class="catbtn sm ${COL==='Todas'?'on':''}" onclick="setCol('Todas')">Todas</button>`;
+  for(const c of present) html+=`<button class="catbtn sm ${COL===c?'on':''}" onclick="setCol(${JSON.stringify(c)})">${c} <b>${counts[c]}</b></button>`;
+  el.innerHTML=html;
+}
+function setCol(c){ COL=c; buildCols(); render(); }
 function setSort(s){ SORT=s;
   document.getElementById('sB').classList.toggle('on',s==='brand');
   document.getElementById('sP').classList.toggle('on',s==='price'); render(); }
 
 function render(){
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
-  let items=GROUPS.filter(g=> (CAT==='Todas'||g.cond===CAT) &&
+  const expand = !!q || STOR!=='Todas' || COL!=='Todas';
+  let items=GROUPS.filter(g=>
+    (CAT==='Todas'||g.cond===CAT) &&
+    (STOR==='Todas'||g.storage===STOR) &&
+    (COL==='Todas'||g.offers.some(o=>o.color===COL)) &&
     (!q || (g.name+' '+(g.storage||'')).toLowerCase().includes(q)));
+  items=items.map(g=>{
+    const ov=(COL==='Todas')?g.offers:g.offers.filter(o=>o.color===COL);
+    return {...g, offers:ov, min: ov.length?ov[0].price:g.min};
+  });
   const list=document.getElementById('list');
-  if(!items.length){ list.innerHTML='<div class="empty">Nenhum modelo nesta categoria.</div>'; return; }
+  if(!items.length){ list.innerHTML='<div class="empty">Nada encontrado com esses filtros.</div>'; return; }
   let html='';
   if(SORT==='price'){
     items.sort((a,b)=>a.min-b.min);
-    for(const g of items) html+=card(g);
+    for(const g of items) html+=card(g,expand);
   } else {
     const conds=COND_ORDER.filter(c=>items.some(g=>g.cond===c));
     for(const c of conds){
@@ -464,23 +514,24 @@ function render(){
       for(const b of brands){
         html+=`<div class="brand">${BRAND_LABEL[b]||titleCase(b)}</div>`;
         byBrand[b].sort((x,y)=> x.name.localeCompare(y.name) || x.min-y.min);
-        for(const g of byBrand[b]) html+=card(g);
+        for(const g of byBrand[b]) html+=card(g,expand);
       }
     }
   }
   list.innerHTML=html;
 }
-function card(g){
+function card(g,expand){
   const id='g'+Math.abs(hash(g.key));
   CARD_IDX[id]=g;
   const n=g.offers.length;
   const stores=[...new Set(g.offers.map(o=>o.store).filter(Boolean))];
   let offers='';
   g.offers.forEach((o,i)=>{
-    const wb=`<button class="wabtn" onclick="event.stopPropagation();waFromCard('${id}',${i})" title="Falar com a loja">💬</button>`;
+    const wb=`<button class="wabtn" onclick="event.stopPropagation();waFromCard('${id}',${i})" title="Abrir conversa da loja">💬</button>`;
+    const colTag=o.color?`<span class="ocolor">${o.color}</span>`:'';
     offers+=`<div class="offer ${i===0?'best':''}">
       <div><div class="op">${brl(o.price)}</div><div class="raw">${escapeHtml(o.raw).slice(0,120)}</div></div>
-      <div class="oright"><span class="os">${o.store?escapeHtml(o.store):'—'}</span>${wb}</div></div>`;
+      <div class="oright"><span class="os">${o.store?escapeHtml(o.store):'—'}${colTag}</span>${wb}</div></div>`;
   });
   const sch=stores.length?`<span class="chip">${escapeHtml(stores[0])}${stores.length>1?' +'+(stores.length-1):''}</span>`:'';
   const cc=COND_COLORS[g.cond]||'#64748b';
@@ -493,11 +544,11 @@ function card(g){
     <div class="top" onclick="toggle('${id}')">
       <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}</small></span>
         <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}
-        ${n>1?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
+        ${(n>1&&!expand)?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
       <div class="price">${brl(g.min)}</div>
     </div>
-    ${cta}
-    <div class="offers" id="${id}">${offers}</div>
+    ${expand?'':cta}
+    <div class="offers${expand?' open':''}" id="${id}">${offers}</div>
   </div>`;
 }
 function toggle(id){ document.getElementById(id).classList.toggle('open'); }

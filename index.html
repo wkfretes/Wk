@@ -521,10 +521,7 @@ function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];
   const nc=normalizeContact(getContact(o.store));
   if(!nc){ openContacts(o.store); return; }
-  const msg=encodeURIComponent(waMsg(o,g));
-  let url;
-  if(nc.type==='phone') url='https://wa.me/'+nc.num+'?text='+msg;
-  else { url=nc.url; if(/wa\.me\/\d/i.test(url)&&!/[?&]text=/.test(url)) url+='?text='+msg; }
+  const url = nc.type==='phone' ? ('https://wa.me/'+nc.num) : nc.url;  // só abre a conversa, sem mensagem
   window.open(url,'_blank');
 }
 function storesInUse(){ const s=new Set();

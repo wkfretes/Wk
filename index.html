@@ -1,321 +1,655 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>WK Fretes – Entregas rápidas de moto em São Paulo</title>
-<meta name="description" content="Entregas rápidas de moto no 25 de Março, Galeria Pagé, Shopping Mundo Oriental e Brás.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="WK Fretes – Entregas rápidas de moto em São Paulo">
-<meta property="og:description" content="Cote e peça sua entrega em segundos. 25 de Março, Galeria Pagé, Shopping Mundo Oriental e Brás.">
-<meta property="og:image" content="https://walterlinfilho-pixel.github.io/Semana/logo.jpg">
-<meta property="og:url" content="https://walterlinfilho-pixel.github.io/Semana/">
-<meta name="twitter:card" content="summary">
-<link rel="icon" href="logo.jpg">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WK · Buscador de Preços</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#000;--panel:#151515;--raise:#1f1f1f;--ink:#f6f2ee;--mute:#a9a39d;--accent:#f08a74;--ok:#5bd38a;--line:#2a2a2a;
---slab:"Alfa Slab One","Rockwell",Georgia,serif;--sans:"Alegreya Sans","Segoe UI",system-ui,sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1.15rem/1.45 var(--sans);padding-bottom:96px}
-a{color:inherit}
-:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.wrap{max-width:720px;margin:0 auto;padding:0 18px}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:16px 18px}
-.brand{display:flex;align-items:center;gap:10px;font:1.25rem var(--slab);color:var(--accent)}
-.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--accent);color:#000;font:1.05rem var(--slab)}
-.chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.98rem;color:var(--mute)}
-.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mute)}
-.chip.on{color:var(--ink)}.chip.on::before{background:var(--ok)}
-.hero{padding:18px 0 26px}
-.hero h1{font:700 clamp(2rem,8vw,3rem)/1.05 var(--sans);margin:0 0 8px;letter-spacing:-.01em}
-.hero p{margin:0 0 18px;color:var(--accent);font-size:1.3rem;font-weight:500}
-.zones{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.zones li{background:var(--raise);border-radius:999px;padding:7px 15px;font-size:1.02rem}
-section{margin:0 0 18px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px}
-h2{font:700 1.6rem/1.15 var(--sans);margin:0 0 6px}
-.lead{color:var(--mute);margin:0 0 18px;font-size:1.08rem}
-.btn{display:inline-block;background:var(--accent);color:#000;font:700 1.15rem var(--sans);padding:15px 24px;border-radius:14px;text-decoration:none;text-align:center;border:0}
-.btn:hover{background:#ffa28e}
-.btn.alt{background:transparent;color:var(--accent);border:2px solid var(--accent)}
-.btn.alt:hover{background:var(--raise)}
-button.btn{cursor:pointer}
-.calc{display:grid;gap:16px}
-.calc label{display:grid;gap:6px;font-weight:500;font-size:1.02rem}
-.calc input{font:400 1.15rem var(--sans);padding:14px;border-radius:12px;border:2px solid var(--line);background:#0b0b0b;color:var(--ink);width:100%}
-.calc input:focus{border-color:var(--accent);outline:none}
-.stop{display:grid;gap:10px;padding:14px;border:1px dashed var(--line);border-radius:14px}
-.stop .rm{justify-self:start;background:none;border:0;color:var(--mute);font:500 1rem var(--sans);text-decoration:underline;cursor:pointer;padding:4px 0}
-.res{background:var(--raise);border-radius:16px;padding:18px}
-.res span{display:block;font:clamp(2.2rem,10vw,3rem)/1 var(--slab);color:var(--accent)}
-.res small{color:var(--mute);font-size:1.02rem}
-.detail{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line);color:var(--mute);font-size:1rem}
-.tb{width:100%;border-collapse:collapse}
-.tb th,.tb td{padding:13px 0;border-bottom:1px solid var(--line);text-align:left;font-size:1.15rem}
-.tb tr:last-child th,.tb tr:last-child td{border-bottom:0}
-.tb th{font-weight:500}
-.tb td{text-align:right;font:1.25rem var(--slab);color:var(--accent)}
-.tb td small{display:block;font:400 .95rem var(--sans);color:var(--mute)}
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:s}
-.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start}
-.steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent);color:#000;font:1.1rem var(--slab)}
-.steps b{display:block}.steps p{margin:0;color:var(--mute)}
-.info{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.info li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;color:var(--mute)}
-.info li:last-child{border:0;padding:0}
-.info b{color:var(--ink);font-weight:700}.info a{color:var(--accent);font-weight:700}
-footer{text-align:center;color:var(--mute);font-size:.98rem;padding:8px 18px 24px}
-.dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(8,8,8,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:5}
-.dock .btn{flex:1;padding:14px 10px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  :root{
+    --bg:#f3f5f9; --panel:#ffffff; --panel2:#f7f9fc; --panel3:#eef1f7;
+    --line:#e5e8ef; --line2:#d4d9e3;
+    --txt:#141924; --muted:#667085; --muted2:#9aa1b2;
+    --accent:#5b63f0; --accent2:#4349cf; --accent-soft:rgba(91,99,240,.12);
+    --win:#0ca050; --live:#16a34a; --chip:#eef1f6;
+    --shadow:0 1px 2px rgba(20,25,40,.04),0 4px 16px rgba(20,25,40,.06);
+    --c-Lacrado:#3b82f6; --c-Seminovo:#f59e0b; --c-CPO:#a855f7; --c-Asis:#64748b; --c-Replica:#f43f5e;
+    --radius:16px;
+    --ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --num:'Space Grotesk','Inter',-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:var(--ui);background:var(--bg);color:var(--txt);line-height:1.5;
+    background-image:radial-gradient(900px 440px at 50% -280px,rgba(91,99,240,.07),transparent 72%);
+    background-attachment:fixed}
+  ::selection{background:var(--accent);color:#fff}
+  .wrap{max-width:880px;margin:0 auto;padding:16px 18px 48px}
 
-.pt{display:grid;gap:8px}
-.gl{font-weight:700;font-size:1.05rem}
-.two{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
-.addr{margin:0;color:var(--mute);font-size:1rem}
-.addr:empty{display:none}
-.btn[disabled]{opacity:.6}
+  /* header */
+  header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.8);backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--line)}
+  .hdr{max-width:880px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:12px}
+  .brandmark h1{font-family:var(--num);font-size:18px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.05}
+  .brandmark .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .hdr-live{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);
+    background:rgba(22,163,74,.09);border:1px solid rgba(22,163,74,.25);border-radius:999px;padding:5px 11px;white-space:nowrap}
+  .hdr-live .pulse{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(22,163,74,.45);
+    animation:pulse 2s infinite}
+  .hdr-live b{color:var(--txt);font-weight:600}
+  .hdr-live.off{background:transparent;border-color:var(--line);color:var(--muted2)}
+  .hdr-live.off .pulse{background:var(--muted2);animation:none;box-shadow:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+  @media (prefers-reduced-motion:reduce){.hdr-live .pulse{animation:none}}
 
-.sc-row{display:flex;flex-wrap:wrap;gap:8px}
-.sc{background:var(--raise);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:500 .98rem var(--sans);cursor:pointer}
-.sc:hover{border-color:var(--accent)}
-.how{margin:0;padding-left:20px;color:var(--mute);font-size:1.05rem}
-.how li{margin-bottom:6px}
+  /* buttons */
+  button{appearance:none;border:1px solid var(--line2);background:var(--panel2);color:var(--txt);font-family:var(--ui);
+    padding:10px 14px;border-radius:11px;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,transform .05s}
+  button:hover{background:var(--panel3);border-color:var(--line2)}
+  button.primary{background:linear-gradient(140deg,#6c7bff,#8b5cff);border:0;color:#fff;box-shadow:0 6px 18px rgba(108,123,255,.35)}
+  button.ghost{background:var(--panel);border-color:var(--line)}
+  button:active{transform:translateY(1px)}
+  textarea{display:none}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;box-shadow:var(--shadow)}
+  .stat b{display:block;font-family:var(--num);font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat span{color:var(--muted);font-size:11px;letter-spacing:.02em;margin-top:1px;display:block}
+
+  /* category pills */
+  .cats{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 2px}
+  .catbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;font-size:13px;border-radius:999px;
+    background:var(--panel);border:1px solid var(--line);color:var(--muted);font-weight:600;cursor:pointer;transition:all .15s}
+  .catbtn:hover{color:var(--txt);border-color:var(--line2)}
+  .catbtn b{color:inherit;font-family:var(--num);font-weight:700;opacity:.8}
+  .catbtn.on{color:var(--txt);background:color-mix(in srgb,var(--c,var(--accent)) 16%,var(--panel));
+    border-color:color-mix(in srgb,var(--c,var(--accent)) 60%,transparent)}
+  .catbtn .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  /* controls */
+  .controls{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0;align-items:center;position:sticky;top:60px;z-index:10;
+    background:linear-gradient(180deg,var(--bg) 65%,transparent);padding:8px 0}
+  #q{flex:1;min-width:170px;background:var(--panel);border:1px solid var(--line);color:var(--txt);font-family:var(--ui);
+    border-radius:11px;padding:11px 14px;font-size:14px;outline:none;transition:border-color .15s}
+  #q::placeholder{color:var(--muted2)}
+  #q:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel)}
+  .seg button{border:0;border-radius:0;padding:10px 13px;font-size:13px;background:transparent;color:var(--muted)}
+  .seg button.on{background:var(--accent);color:#fff}
+
+  /* action row */
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 4px}
+  .actions button{font-size:13px;padding:9px 12px}
+
+  /* category section header */
+  .cathead{display:flex;align-items:center;gap:10px;margin:30px 0 6px;padding:11px 15px;border-radius:12px;
+    font-family:var(--num);font-size:15px;font-weight:700;letter-spacing:-.01em;
+    background:linear-gradient(90deg,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 85%);
+    border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));border-left:4px solid var(--c)}
+  .cathead:first-child{margin-top:8px}
+  .cathead .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 10px var(--c)}
+  .cathead .ch-count{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);font-family:var(--ui)}
+
+  /* brand label */
+  .brand{margin:18px 2px 9px;font-size:12.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:9px}
+  .brand::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+
+  /* product card */
+  .card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c,var(--line));
+    border-radius:13px;padding:13px 15px;margin:9px 0;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+  .card:hover{box-shadow:0 2px 6px rgba(20,25,40,.07),0 8px 24px rgba(20,25,40,.09)}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;cursor:pointer}
+  .model{font-size:15.5px;font-weight:600;letter-spacing:-.01em}
+  .model small{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:5px;font-family:var(--num);font-variant-numeric:tabular-nums}
+  .price{font-family:var(--num);color:var(--txt);font-weight:700;font-size:20px;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .meta{color:var(--muted);font-size:12px;margin-top:7px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .meta>span[style*="font-size:11px"]{color:var(--muted2)}
+  .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--muted)}
+  .chip.cond{font-weight:600}
+  .offers{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:none}
+  .offers.open{display:block}
+  .offer{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
+  .offer:last-child{border-bottom:0}
+  .offer .op{font-weight:700;font-family:var(--num);font-variant-numeric:tabular-nums}
+  .offer.best .op{color:var(--live)}
+  .offer .os{color:var(--muted);font-size:11.5px}
+  .offer .raw{color:var(--muted2);font-size:11px;font-family:ui-monospace,monospace;opacity:.75;margin-top:3px}
+  .oright{display:flex;align-items:center;gap:9px}
+
+  /* whatsapp */
+  .wabtn{border:1px solid rgba(37,211,102,.35);background:rgba(37,211,102,.12);color:var(--win);border-radius:9px;
+    padding:6px 10px;font-size:14px;line-height:1;cursor:pointer}
+  .wabtn:hover{background:rgba(37,211,102,.2)}
+  .wacta{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:11px;
+    background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.35);color:var(--win);
+    padding:10px;border-radius:11px;font-size:13.5px;font-weight:600;cursor:pointer}
+  .wacta:hover{background:rgba(37,211,102,.2)}
+  .wacta.add{background:transparent;border-style:dashed;border-color:var(--line2);color:var(--muted)}
+
+  /* contacts sheet */
+  .overlay{position:fixed;inset:0;background:rgba(5,7,12,.7);backdrop-filter:blur(4px);display:none;z-index:40;align-items:flex-end;justify-content:center}
+  .overlay.open{display:flex}
+  .sheet{background:var(--panel);border:1px solid var(--line2);border-radius:20px 20px 0 0;width:100%;max-width:880px;
+    max-height:84vh;overflow:auto;padding:18px}
+  .sheethead{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;font-family:var(--num)}
+  .sheethead button{background:transparent;border:0;color:var(--muted);font-size:20px;padding:4px 8px}
+  .sheetsub{color:var(--muted);font-size:12.5px;margin:7px 0 14px;line-height:1.5}
+  .crow{margin:0 0 13px}
+  .cst{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+  .cst .ok{color:var(--win);font-size:12px} .cst .no{color:var(--muted);font-weight:500;font-size:11.5px}
+  .crow input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:14px;font-family:var(--ui)}
+  .crow input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+  /* states */
+  .empty{color:var(--muted);text-align:center;padding:44px 10px;font-size:14px}
+  .waiting{text-align:center;padding:56px 18px;color:var(--muted);font-size:16px;line-height:1.7;
+    border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow)}
+  .waiting .big{font-family:var(--num);font-size:19px;color:var(--txt);font-weight:600}
+  .waiting small{font-size:12.5px;color:var(--muted2)}
+  .note{color:var(--muted);font-size:12.5px;margin-top:20px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--panel);line-height:1.6}
+  .note b{color:var(--txt)}
+  a{color:var(--accent2)}
+  .hide{display:none}
 </style>
 </head>
 <body>
-<header class="bar">
-  <div class="brand"><span class="mark">WK</span>WK Fretes</div>
-  <span class="chip" id="status">Seg a sex, 8h às 17h</span>
-</header>
-<main class="wrap">
-  <section class="hero" style="background:none;border:0;padding:18px 0 8px">
-    <h1>Entrega rápida de moto no centro de São Paulo</h1>
-    <p>Sua entrega está em boas mãos!</p>
-    <ul class="zones"><li>25 de Março</li><li>Galeria Pagé</li><li>Shopping Mundo Oriental</li><li>Brás</li></ul>
-  </section>
-
-  <section id="calculadora">
-    <h2>Peça sua entrega</h2>
-    <p class="lead">Informe os endereços e veja o valor na hora.</p>
-    <div class="calc">
-      <label>Seu nome<input id="nome" type="text" autocomplete="name" placeholder="Nome ou empresa"></label>
-      <label>O que será entregue<input id="item" type="text" placeholder="Ex.: 2 caixas de roupas"></label>
-      <label>Quantos volumes serão entregues na transportadora?<input id="vol" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
-      <div class="pt" id="pt-a">
-        <span class="gl">Partida (coleta)</span>
-        <label>Endereço<input class="end" autocomplete="street-address" placeholder="Rua, número, bairro"></label>
-        <label>Coleta em shopping ou galeria? Quantas lojas? (R$ 10,00 por loja)<input class="lojas" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
-        <p class="addr"></p>
-      </div>
-      <div class="pt" id="pt-d">
-        <span class="gl">Entrega</span>
-        <label>Endereço<input class="end" autocomplete="street-address" placeholder="Rua, número, bairro"></label>
-        <p class="addr"></p>
-      </div>
-      <div id="stops" style="display:grid;gap:12px"></div>
-      <button type="button" class="btn alt" id="addstop">Adicionar parada extra</button>
-      <button type="button" class="btn" id="calc">Calcular valor</button>
-      <div class="res" aria-live="polite"><span id="price">—</span><small id="note"></small><ul id="detail" class="detail"></ul></div>
-      <a class="btn" id="wa2" href="#" target="_blank" rel="noopener">Pedir esta entrega</a>
+<header>
+  <div class="hdr">
+    <div class="brandmark">
+      <h1>Buscador de Preços</h1>
+      <div class="sub">O menor preço de cada modelo, ao vivo</div>
     </div>
-  </section>
+    <div id="hdrLive" class="hdr-live off"><span class="pulse"></span>aguardando</div>
+  </div>
+</header>
 
-  <section id="precos">
-    <h2>Tabela de preços</h2>
-    <p class="lead">O valor depende da distância entre a partida e a entrega.</p>
-    <table class="tb"><tbody>
-      <tr><th scope="row">Até 6 km</th><td>R$ 50,00</td></tr>
-      <tr><th scope="row">6,01 a 10 km</th><td>R$ 60,00</td></tr>
-      <tr><th scope="row">10,01 a 16 km</th><td>R$ 80,00</td></tr>
-      <tr><th scope="row">16,01 a 25 km</th><td>R$ 100,00</td></tr>
-      <tr><th scope="row">Acima de 25 km</th><td>R$ 100,00<small>+ R$ 3,50 por km excedente</small></td></tr>
-    </tbody></table>
-    <h2 style="font-size:1.25rem;margin:22px 0 8px">Como calculamos</h2>
-    <ul class="how">
-      <li>O frete segue a tabela acima, pela distância entre a partida e a entrega.</li>
-      <li>O valor do frete vale para cada volume entregue na transportadora.</li>
-      <li>Parada extra: R$ 10,00 até 1 km do ponto anterior. Acima disso, vale a tabela.</li>
-      <li>Coleta em shopping ou galeria: R$ 10,00 por loja coletada.</li>
-    </ul>
-  </section>
+<div class="wrap">
+  <div id="inputArea">
+    <textarea id="input"></textarea>
+    <div class="waiting">
+      <div class="big">⏳ Aguardando as listas do bot</div>
+      <small>Esta página atualiza sozinha assim que o bot publicar a primeira lista.</small>
+    </div>
+  </div>
 
-  <section id="como">
-    <h2>Como funciona</h2>
-    <p class="lead">Sem cadastro e sem complicação.</p>
-    <ol class="steps">
-      <li><div><b>Cote o frete</b><p>Preencha os endereços e veja o valor.</p></div></li>
-      <li><div><b>Envie o pedido</b><p>A ordem de serviço vai pronta para o nosso WhatsApp.</p></div></li>
-      <li><div><b>Receba rápido</b><p>O motoboy coleta e leva direto ao destino.</p></div></li>
-    </ol>
-  </section>
+  <div id="results" class="hide">
+    <div class="stats" id="stats"></div>
+    <div id="cats" class="cats"></div>
+    <div class="controls">
+      <input id="q" placeholder="Buscar modelo… (ex: 13 pro max, redmi, poco)" oninput="render()">
+      <div class="seg">
+        <button id="sB" class="on" onclick="setSort('brand')">Por marca</button>
+        <button id="sP" onclick="setSort('price')">Menor preço</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="ghost" onclick="copySummary()">📋 Copiar resumo</button>
+      <button class="ghost" onclick="openContacts()">📇 Contatos das lojas</button>
+      <button class="ghost" onclick="downloadCSV()">⬇️ Baixar CSV</button>
+    </div>
+    <div id="list"></div>
+  </div>
 
-  <section id="atendimento">
-    <h2>Atendimento</h2>
-    <ul class="info" style="margin-top:14px">
-      <li><b>Horário</b><span>Segunda a sexta, 8h às 17h</span></li>
-      <li><b>Entrega mínima</b><span>R$ 50,00</span></li>
-      <li><b>Instagram</b><a href="https://instagram.com/wk.fretes" target="_blank" rel="noopener">@wk.fretes</a></li>
-    </ul>
-  </section>
+  <div id="cpOverlay" class="overlay">
+    <div class="sheet">
+      <div class="sheethead"><b>📇 Contatos das lojas</b><button onclick="closeContacts()">✕</button></div>
+      <div class="sheetsub">Coloque o WhatsApp de cada loja: número com DDD (ex: 11 91234-5678) ou um link <i>wa.me</i> / de comunidade. O botão 💬 nos cards abre direto.</div>
+      <div id="cpBody"></div>
+      <button class="primary" style="width:100%;margin-top:12px" onclick="saveContacts()">Salvar contatos</button>
+    </div>
+  </div>
 
-  <section id="avaliacoes">
-    <h2>O que os clientes dizem</h2>
-    <p class="lead">Já fez uma entrega com a gente? Conte como foi no Google.</p>
-    <a class="btn alt" href="https://share.google/G1voVN8N2NpqY9h5u" target="_blank" rel="noopener">Ver e deixar avaliação no Google</a>
-  </section>
-</main>
-<footer>WK Fretes · São Paulo, SP</footer>
-<nav class="dock" aria-label="Ações rápidas"><a class="btn alt" href="#calculadora">Cotar frete</a><a class="btn" href="#" data-wa>WhatsApp</a></nav>
+  <div class="note">
+    <b>Automático:</b> o bot escuta os grupos do WhatsApp e atualiza esta página sozinho conforme
+    as lojas postam. Use <b>Copiar resumo p/ WhatsApp</b> para repassar à equipe, <b>Contatos das lojas</b>
+    para o botão 💬 falar direto, e <b>Baixar CSV</b> para a planilha.
+  </div>
+</div>
 
 <script>
-var WHATSAPP = "5511962515992";
-var msg = encodeURIComponent("Olá! Quero fazer uma entrega com a WK Fretes.");
-document.querySelectorAll("[data-wa]").forEach(function(a){
-  a.href = "https://wa.me/" + WHATSAPP + "?text=" + msg;
-  a.target = "_blank"; a.rel = "noopener";
-});
-
-// Tabela de preços: até X km = valor. Acima de 25 km: R$ 100 + R$ 3,50 por km excedente
-var TIERS = [[6, 50], [10, 60], [16, 80], [25, 100]], EXTRA = 3.50;
-function priceFor(km){
-  for (var i = 0; i < TIERS.length; i++) { if (km <= TIERS[i][0]) return TIERS[i][1]; }
-  return TIERS[TIERS.length - 1][1] + (km - 25) * EXTRA;
+/* ---------- PARSER (v3 — validado nas listas reais de 03/12) ---------- */
+const PRICE_PATS = [
+  /(?:R\$|💸|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,
+  /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$)(?!\s*[:：]?\s*\d)/gu,
+  /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu
+];
+function parsePrice(raw){
+  let s=String(raw).replace(/[^\d.,]/g,'').replace(/[.,]+$/,'');
+  if(!s) return null;
+  if(s.includes(',')){ const after=s.slice(s.lastIndexOf(',')+1);
+    if(after.length===3) s=s.replace(/[.,]/g,''); else s=s.replace(/\./g,'').replace(',','.'); }
+  else s=s.replace(/\./g,'');
+  const v=parseFloat(s); if(isNaN(v)||v<80||v>60000) return null; return v;
 }
-var $ = function(id){ return document.getElementById(id); };
-var money = function(v){ return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); };
-var num = function(v){ return parseFloat(String(v || "0").replace(",", ".")) || 0; };
-var fmt = function(n){ return String(n).replace(".", ","); };
-var LOJA = 10, STOP_NEAR = 10, last = null, msg = "", busy = false, lastReq = 0;
-var sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
-async function nom(q){
-  var w = lastReq + 1100 - Date.now(); if (w > 0) await sleep(w);
-  lastReq = Date.now();
-  var r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + encodeURIComponent(q));
-  return r.json();
+function extractPrices(line){
+  const found=[], seen=new Set(), out=[];
+  if(/atacado/i.test(line)&&/varejo/i.test(line)){ const a=line.match(/atacado[^0-9]*([\d.,]+)/i);
+    if(a){ const v=parsePrice(a[1]); return v!=null?[v]:[]; } }
+  for(const pat of PRICE_PATS){ pat.lastIndex=0; let m;
+    while((m=pat.exec(line))){ const v=parsePrice(m[1]); if(v!=null) found.push([m.index,v]); } }
+  found.sort((a,b)=>a[0]-b[0]);
+  for(const [,v] of found){ if(!seen.has(v)){ seen.add(v); out.push(v);} }
+  return out;
 }
-var SPC = {lat: -23.55, lon: -46.63};
-function hav(p, q){
-  var R = 6371, rad = Math.PI / 180, dLat = (q.lat - p.lat) * rad, dLon = (q.lon - p.lon) * rad;
-  var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return 2 * R * Math.asin(Math.sqrt(x));
+function firstPricePos(line){
+  let best=null;
+  for(const pat of PRICE_PATS){ pat.lastIndex=0; let m;
+    while((m=pat.exec(line))){ if(parsePrice(m[1])!=null) best=(best==null)?m.index:Math.min(best,m.index); } }
+  return best;
 }
-async function photon(q){
-  var r = await fetch("https://photon.komoot.io/api/?limit=1&lat=-23.55&lon=-46.63&q=" + encodeURIComponent(q));
-  var j = await r.json(), f = j.features && j.features[0];
-  if (!f) return null;
-  var c = f.geometry.coordinates, pr = f.properties;
-  return {lat: c[1], lon: c[0], name: [pr.name, pr.district || pr.locality, pr.city].filter(Boolean).join(", ")};
-}
-async function geocode(pt){
-  var t = pt.querySelector(".end").value.trim(), city = ", São Paulo, SP, Brasil";
-  var parts = t.split(",").map(function(x){ return x.trim(); }).filter(Boolean), tries = [t];
-  var t2 = t.replace(/\d+/g, "").replace(/\s+/g, " ").trim();
-  if (parts.length > 2) tries.push(parts.slice(0, 2).join(", "));
-  if (parts.length > 1) tries.push(parts[0]);
-  if (t2 && t2 !== t) tries.push(t2);
-  var ok = function(g){ return g && hav(SPC, {lat: +g.lat, lon: +g.lon}) < 80; };
-  var i, g;
-  for (i = 0; i < tries.length; i++) {
-    try { var a = await nom(tries[i] + city); if (a && a.length) { g = {lat: +a[0].lat, lon: +a[0].lon, name: a[0].display_name.split(", ").slice(0, 4).join(", ")}; if (ok(g)) return g; } } catch (x) {}
-  }
-  for (i = 0; i < tries.length; i++) {
-    try { g = await photon(tries[i] + ", São Paulo"); if (ok(g)) return g; } catch (x) {}
-  }
+const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','airtag',
+  'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin'];
+function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
+function findStorage(text){
+  let t=text.toLowerCase().replace(/1\s*tera/g,'1tb');
+  const re=/(\d+)\s*(gb|tb)/g; let m;
+  while((m=re.exec(t))){ const tail=t.slice(re.lastIndex, re.lastIndex+6); if(tail.includes('ram')) continue;
+    return (m[1]+m[2].toUpperCase()); }
+  const bare=t.match(/\b(32|64|128|256|512|1024)\b/);
+  if(bare) return bare[1]+'GB';
   return null;
 }
-async function loc(pt){
-  var g = await geocode(pt), a = pt.querySelector(".addr");
-  a.textContent = g ? "Localizado: " + g.name : "Não encontramos este endereço. Confira rua, número e bairro.";
-  if (!g) throw new Error("geo");
-  return g;
+const COLORS=['branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
+  'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
+  'vermelho','star','night sky','nigh sky','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
+  'sky teal','midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green',
+  'cinza','grafite','skyblue','space grey','light gold','grey','gray'];
+const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos',
+  'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
+  'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
+  'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem'];
+function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function cleanName(text){
+  let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
+  t=t.replace(/🔋/g,' ');
+  t=t.replace(/\b\d{2,3}\s*%/g,' ');
+  t=t.replace(/%\s*\d{2,3}\b/g,' ');
+  t=t.replace(/\b\d{2,3}\s*\/\s*\d{2,3}\s*%?/g,' ');
+  let n=clean(t).toLowerCase();
+  n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\s*gb?\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\d+\s*gb\s*ram/g,' ');
+  n=n.replace(/1\s*tera|tera/g,' ');
+  for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
+  for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
+  n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
+  n=n.replace(/\b(32|64|128|256|512|1024)\b/g,' ');
+  n=n.replace(/\bgb\b/g,' ').replace(/\btb\b/g,' ').replace(/\br\b/g,' ');
+  n=n.replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  for(let i=0;i<3;i++) n=n.replace(/\s+(ab|a|b|c)$/,'').trim();
+  return n;
 }
-async function dist(p, q){
-  var path = p.lon + "," + p.lat + ";" + q.lon + "," + q.lat + "?overview=false";
-  var hosts = ["https://router.project-osrm.org/route/v1/driving/", "https://routing.openstreetmap.de/routed-car/route/v1/driving/"];
-  for (var i = 0; i < hosts.length; i++) {
-    try {
-      var r = await fetch(hosts[i] + path), j = await r.json();
-      if (j.routes && j.routes.length) return Math.round(j.routes[0].distance / 100) / 10;
-    } catch (x) {}
+const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
+function parseModel(line){
+  const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
+  for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } }
+  if(brand==null){ const m=c.match(IPHONE_HEAD);
+    if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
+       /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
+  if(brand==null) return null;
+  const storage=findStorage(line);
+  const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
+  const name=cleanName(nameSrc);
+  if(!name) return null;
+  if(name.split(' ').length>5) return null;
+  return {brand,name,storage};
+}
+/* ---------- CATEGORIAS (condição) ---------- */
+const COND_COLORS={Lacrado:'#2563eb',Seminovo:'#d97706',CPO:'#9333ea','As-is':'#64748b','Réplica':'#e11d48'};
+const COND_ORDER=['Lacrado','Seminovo','CPO','As-is','Réplica'];
+function lineCond(line){
+  const l=line.toLowerCase();
+  if(/r[eé]plica/.test(l)) return 'Réplica';
+  if(/\bcpo\b/.test(l)) return 'CPO';
+  if(/semi\s?novo|seminovo|\bswap\b|usado|vitrine|avarias|com mensagem/.test(l)) return 'Seminovo';
+  if(/\basis\b|\bassis\b|as is|n[aã]o ativ/.test(l)) return 'As-is';
+  if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
+  if(/\bgrade\b/.test(l)) return 'Seminovo';
+  if(/🔋|bateria|\b\d{2,3}\s*%|\b\d{2,3}\/\d{2,3}\b/.test(line)) return 'Seminovo';
+  return null;
+}
+function isSectionCond(line){
+  if(/r\$|💸|💲/i.test(line)) return null;
+  const l=line.toLowerCase();
+  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l)) return lineCond(line);
+  if(/^\s*[^a-z0-9]*\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
+  return null;
+}
+function isDivider(line){
+  return /linha (redmi|poco|realme|hotwav|xiaomi)|tablets|smartwatch|🎧|fones|carregadores|acess[oó]rios|🔥\s*(realme|xiaomi|hotwav|oukitel|go mi|poco)\b|a series|c series|m series|x series|f series|\d+ series/i.test(line);
+}
+function brandDefault(){ return 'Lacrado'; }
+const STORE_RE=/(M&?F\s*CELULARES|POINTCELL\w*|MAHER\s*CELL|ECO\s*CELL|INFINITY\s*MOBILE|📍\s*([A-Za-z0-9 ]+?)\s*[–-]\s*lista|([A-ZÀ-Ý][A-ZÀ-Ý&. ]{3,})\s*(CELULARES|CELL|IMPORTS|STORE|PHONE|MOBILE))/i;
+function detectStore(line){
+  const m=line.match(STORE_RE);
+  if(!m) return null;
+  let s=(m[2]||m[0]).replace(/[📍–-]/g,'').replace(/\s+/g,' ').trim();
+  return s.toUpperCase();
+}
+function normKey(rec){
+  let n=rec.name.replace(/\b(semi ?novos?|seminovo|novo|global|indiano|us|usa)\b/g,' ')
+    .replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  return n+' | '+(rec.storage||'?')+' | '+rec.cond;
+}
+const WA_LINK_RE=/(?:https?:\/\/)?(?:chat\.whatsapp\.com\/[A-Za-z0-9]+|wa\.me\/\d+)/i;
+const PREFIX_RE=/^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+?):\s?(.*)$/;
+function isPhone(s){ const d=s.replace(/\D/g,''); return d.length>=8 && /^\+?[\d ()\-]+$/.test(s.trim()); }
+function parse(text){
+  let store=null, header=null, headerCond=null, section=null;
+  const records=[]; const contacts={};
+  for(let raw of String(text).split('\n')){
+    let line=raw.replace(/\s+$/,'');
+    const pm=line.match(PREFIX_RE);
+    if(pm){ const sender=pm[1].trim(); store=sender.toUpperCase(); section=null; header=null; headerCond=null;
+      if(isPhone(sender) && !contacts[store]) contacts[store]=sender.trim();
+      line=pm[2]; if(!line.trim()) continue; }
+    if(!line.trim()){ continue; }
+    const st=detectStore(line); if(st) store=st;
+    const cm=line.match(WA_LINK_RE);
+    if(cm && store){ contacts[store]=cm[0].startsWith('http')?cm[0]:'https://'+cm[0]; }
+    else if(store && !contacts[store] && /whats|contato|pedido|vendas|atendimento|\btel\b/i.test(line)){
+      const ph=line.match(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}/);
+      if(ph) contacts[store]=ph[0]; }
+    const sc=isSectionCond(line); if(sc){ section=sc; header=null; headerCond=null; continue; }
+    if(isDivider(line)){ section=null; header=null; headerCond=null; }
+    const prices=extractPrices(line);
+    const pp=firstPricePos(line);
+    const modelSrc=(pp!=null)?line.slice(0,pp):line;
+    const model=parseModel(modelSrc);
+    const lc=lineCond(line);
+    if(model && prices.length){
+      const cond=lc || (model.brand==='iphone'?section:null) || brandDefault();
+      for(const p of prices) records.push({...model,price:p,store,cond,raw:line.trim()});
+      header=model; headerCond=cond;
+    } else if(model && !prices.length){
+      header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault();
+    } else if(prices.length && header){
+      const cond=lc || headerCond || brandDefault();
+      for(const p of prices) records.push({...header,price:p,store,cond,raw:line.trim()});
+    } else if(!prices.length && lc && header){
+      headerCond=lc;
+    }
   }
-  return Math.round(hav(p, q) * 1.35 * 10) / 10; // estimativa se o roteador estiver fora do ar
+  DETECTED_CONTACTS=contacts;
+  return records;
 }
-var lojasOf = function(pt){ var el = pt.querySelector(".lojas"); return el ? Math.max(0, Math.floor(num(el.value)) || 0) : 0; };
-var sfx = function(pt){ var n = lojasOf(pt); return n > 0 ? " (" + n + (n > 1 ? " lojas)" : " loja)") : ""; };
-function ptText(pt){ return pt.querySelector(".end").value.trim(); }
-var SPOTS = [["Galeria Pagé", "Galeria Pagé, Rua Barão de Duprat, 315, Centro"], ["Shopping Mundo Oriental", "Shopping Mundo Oriental, Rua Barão de Duprat, Centro"], ["Rua 25 de Março", "Rua 25 de Março, "]];
-function bindPt(pt){
-  var row = document.createElement("div"); row.className = "sc-row";
-  SPOTS.forEach(function(sp){
-    var b = document.createElement("button"); b.type = "button"; b.className = "sc"; b.textContent = sp[0];
-    b.addEventListener("click", function(){
-      var inp = pt.querySelector(".end"); inp.value = sp[1];
-      inp.dispatchEvent(new Event("input", {bubbles: true})); inp.focus();
-      inp.setSelectionRange(inp.value.length, inp.value.length);
-    });
-    row.appendChild(b);
-  });
-  pt.querySelector(".end").parentNode.insertAdjacentElement("afterend", row);
-  pt.querySelector(".end").addEventListener("input", function(){ pt.querySelector(".addr").textContent = ""; last = null; msg = ""; refresh(); });
-  var lj = pt.querySelector(".lojas"); if (lj) lj.addEventListener("input", refresh);
-}
-function addStop(){
-  var r = document.createElement("div"); r.className = "stop pt";
-  r.innerHTML = '<span class="gl">Parada extra</span><label>Endereço<input class="end" placeholder="Rua, número, bairro"></label><label>Coleta em shopping ou galeria? Quantas lojas? (R$ 10,00 por loja)<input class="lojas" type="number" inputmode="numeric" min="0" step="1" value="0"></label><p class="addr"></p><button type="button" class="rm">Remover parada</button>';
-  $("stops").appendChild(r); bindPt(r); r.querySelector(".end").focus();
-  last = null; msg = ""; refresh();
-}
-function refresh(){
-  var vol = Math.max(1, Math.floor(num($("vol").value)) || 1);
-  var stops = [].slice.call(document.querySelectorAll("#stops .pt"));
-  var lines = [], total = 0;
-  if (last) {
-    total = priceFor(last.km) * vol;
-    lines.push("Frete" + (vol > 1 ? " (" + vol + " volumes)" : "") + ": " + money(total));
-    last.ek.forEach(function(k, i){ var p = k <= 1 ? STOP_NEAR : priceFor(k); total += p; lines.push("Parada extra " + (i + 1) + ": " + money(p)); });
-    var nl = [$("pt-a")].concat(stops).reduce(function(a, pt){ return a + lojasOf(pt); }, 0);
-    if (nl > 0) { total += nl * LOJA; lines.push("Lojas coletadas (" + nl + "): " + money(nl * LOJA)); }
-  }
-  $("price").textContent = last ? money(total) : "—";
-  $("note").textContent = msg || (last ? "Valor estimado. A confirmação final é feita pelo nosso atendimento." : "Informe os endereços e toque em Calcular valor.");
-  $("detail").innerHTML = lines.map(function(l){ return "<li>" + l + "</li>"; }).join("");
-  var nome = $("nome").value.trim(), item = $("item").value.trim();
-  var text = "*ORDEM DE SERVIÇO – WK FRETES*\nData: " + new Date().toLocaleDateString("pt-BR") + "\n\n" + (nome ? "Cliente: " + nome + "\n" : "") + (item ? "Item: " + item + "\n" : "") + "Volumes: " + vol + "\nPartida: " + (ptText($("pt-a")) || "a informar") + sfx($("pt-a")) + "\nEntrega: " + (ptText($("pt-d")) || "a informar") + stops.map(function(s, i){ return "\nParada extra " + (i + 1) + ": " + (ptText(s) || "a informar") + sfx(s); }).join("") + "\n\n" + (last ? lines.join("\n") + "\n*Valor da cotação: " + money(total) + "*" : "*Valor: a confirmar*") + "\n\nAguardo a confirmação.";
-  $("wa2").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text);
-}
-async function calculate(){
-  if (busy) return;
-  var pa = $("pt-a"), pd = $("pt-d"), stops = [].slice.call(document.querySelectorAll("#stops .pt"));
-  if (![pa, pd].concat(stops).every(ptText)) { msg = "Preencha todos os endereços (rua, número e bairro)."; refresh(); return; }
-  busy = true; $("calc").disabled = true; last = null; msg = "Calculando…"; refresh();
-  try {
-    var A = await loc(pa), D = await loc(pd);
-    var km = await dist(A, D), ek = [], prev = A;
-    for (var i = 0; i < stops.length; i++) { var G = await loc(stops[i]); ek.push(await dist(prev, G)); prev = G; }
-    last = {km: km, ek: ek}; msg = "";
-  } catch (e) {
-    last = null; msg = "Não conseguimos calcular. Confira os endereços ou toque em Pedir esta entrega e confirmamos pelo WhatsApp.";
-  }
-  busy = false; $("calc").disabled = false; refresh();
-}
-bindPt($("pt-a")); bindPt($("pt-d"));
-["nome","item","vol"].forEach(function(id){ $(id).addEventListener("input", refresh); });
-$("stops").addEventListener("click", function(e){ if (e.target.classList.contains("rm")) { e.target.parentNode.remove(); last = null; msg = ""; refresh(); } });
-$("addstop").addEventListener("click", addStop);
-$("calc").addEventListener("click", calculate);
-refresh();
 
-(function(){
-  var el = document.getElementById("status"); if (!el) return;
-  var t = new Date(new Date().toLocaleString("en-US",{timeZone:"America/Sao_Paulo"}));
-  var d = t.getDay(), h = t.getHours();
-  var open = d >= 1 && d <= 5 && h >= 8 && h < 17;
-  el.textContent = open ? "Aberto agora · até 17h" : "Fechado · seg a sex, 8h às 17h";
-  el.className = "chip" + (open ? " on" : "");
-})();
+/* ---------- ESTADO / UI ---------- */
+let GROUPS=[]; let SORT='brand'; let CAT='Todas';
+let DETECTED_CONTACTS={}; let CARD_IDX={};
+let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
+const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
+  'apple':'Apple',redmi:'Redmi',poco:'POCO',realme:'Realme',hotwav:'Hotwav',xiaomi:'Xiaomi',
+  galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin'};
+const BRAND_ORDER=['iphone','ipad','macbook','airpods','samsung','galaxy','motorola','moto',
+  'redmi','poco','realme','xiaomi','hotwav','garmin'];
+function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
+  .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
+  .replace(/Ipad/,'iPad').replace(/Macbook/,'MacBook').replace(/Airpods/,'AirPods')
+  .replace(/5g/i,'5G').replace(/Nfc/i,'NFC'); }
+function brl(v){ return 'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function run(keepView){
+  const text=document.getElementById('input').value;
+  const recs=parse(text);
+  const map=new Map();
+  for(const r of recs){ const k=normKey(r); if(!map.has(k)) map.set(k,[]); map.get(k).push(r); }
+  GROUPS=[];
+  for(const [k,rs] of map){
+    rs.sort((a,b)=>a.price-b.price);
+    GROUPS.push({key:k,brand:rs[0].brand,name:rs[0].name,storage:rs[0].storage,
+      cond:rs[0].cond,offers:rs,min:rs[0].price});
+  }
+  const stores=new Set(recs.map(r=>r.store).filter(Boolean));
+  document.getElementById('stats').innerHTML=
+    stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
+  updateHdrLive();
+  if(!keepView || !GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
+  buildCats();
+  document.getElementById('inputArea').classList.add('hide');
+  document.getElementById('results').classList.remove('hide');
+  render();
+}
+function updateHdrLive(){
+  const el=document.getElementById('hdrLive'); if(!el) return;
+  if(!LIVE_UPDATED){ el.className='hdr-live off'; el.innerHTML='<span class="pulse"></span>aguardando'; return; }
+  const d=new Date(LIVE_UPDATED); const mins=isNaN(d)?0:Math.round((Date.now()-d.getTime())/60000);
+  const txt = mins<1?'agora':(mins<60?('há '+mins+' min'):('há '+Math.round(mins/60)+'h'));
+  el.className='hdr-live';
+  el.innerHTML=`<span class="pulse"></span>ao vivo · <b>${txt}</b>`;
+}
+function stat(n,l){ return `<div class="stat"><b>${n}</b><span>${l}</span></div>`; }
+function buildCats(){
+  const counts={}; for(const g of GROUPS) counts[g.cond]=(counts[g.cond]||0)+1;
+  const present=COND_ORDER.filter(c=>counts[c]);
+  let html=`<button class="catbtn ${CAT==='Todas'?'on':''}" onclick="setCat('Todas')">Todas <b>${GROUPS.length}</b></button>`;
+  for(const c of present){
+    html+=`<button class="catbtn ${CAT===c?'on':''}" style="--c:${COND_COLORS[c]}" onclick="setCat('${c}')">
+      <span class="dot" style="background:${COND_COLORS[c]}"></span>${c} <b>${counts[c]}</b></button>`;
+  }
+  document.getElementById('cats').innerHTML=html;
+}
+function setCat(c){ CAT=c; buildCats(); render(); }
+function setSort(s){ SORT=s;
+  document.getElementById('sB').classList.toggle('on',s==='brand');
+  document.getElementById('sP').classList.toggle('on',s==='price'); render(); }
+
+function render(){
+  const q=(document.getElementById('q').value||'').toLowerCase().trim();
+  let items=GROUPS.filter(g=> (CAT==='Todas'||g.cond===CAT) &&
+    (!q || (g.name+' '+(g.storage||'')).toLowerCase().includes(q)));
+  const list=document.getElementById('list');
+  if(!items.length){ list.innerHTML='<div class="empty">Nenhum modelo nesta categoria.</div>'; return; }
+  let html='';
+  if(SORT==='price'){
+    items.sort((a,b)=>a.min-b.min);
+    for(const g of items) html+=card(g);
+  } else {
+    const conds=COND_ORDER.filter(c=>items.some(g=>g.cond===c));
+    for(const c of conds){
+      const cc=COND_COLORS[c]||'#64748b';
+      const sub=items.filter(g=>g.cond===c);
+      html+=`<div class="cathead" style="--c:${cc}">
+        <span class="dot" style="background:${cc}"></span>${c}
+        <span class="ch-count">${sub.length} ${sub.length>1?'modelos':'modelo'}</span></div>`;
+      const byBrand={};
+      for(const g of sub){ (byBrand[g.brand]=byBrand[g.brand]||[]).push(g); }
+      const brands=Object.keys(byBrand).sort((a,b)=>{
+        let ia=BRAND_ORDER.indexOf(a), ib=BRAND_ORDER.indexOf(b);
+        if(ia<0)ia=99; if(ib<0)ib=99; return ia-ib; });
+      for(const b of brands){
+        html+=`<div class="brand">${BRAND_LABEL[b]||titleCase(b)}</div>`;
+        byBrand[b].sort((x,y)=> x.name.localeCompare(y.name) || x.min-y.min);
+        for(const g of byBrand[b]) html+=card(g);
+      }
+    }
+  }
+  list.innerHTML=html;
+}
+function card(g){
+  const id='g'+Math.abs(hash(g.key));
+  CARD_IDX[id]=g;
+  const n=g.offers.length;
+  const stores=[...new Set(g.offers.map(o=>o.store).filter(Boolean))];
+  let offers='';
+  g.offers.forEach((o,i)=>{
+    const wb=`<button class="wabtn" onclick="event.stopPropagation();waFromCard('${id}',${i})" title="Falar com a loja">💬</button>`;
+    offers+=`<div class="offer ${i===0?'best':''}">
+      <div><div class="op">${brl(o.price)}</div><div class="raw">${escapeHtml(o.raw).slice(0,120)}</div></div>
+      <div class="oright"><span class="os">${o.store?escapeHtml(o.store):'—'}</span>${wb}</div></div>`;
+  });
+  const sch=stores.length?`<span class="chip">${escapeHtml(stores[0])}${stores.length>1?' +'+(stores.length-1):''}</span>`:'';
+  const cc=COND_COLORS[g.cond]||'#64748b';
+  const cch=`<span class="chip cond" style="background:${cc}22;color:${cc};border:1px solid ${cc}55">${g.cond}</span>`;
+  const bStore=g.offers[0].store;
+  const hasC=!!normalizeContact(getContact(bStore));
+  const cta=`<button class="wacta ${hasC?'':'add'}" onclick="waFromCard('${id}',0)">
+    ${hasC?'💬 Falar com '+(bStore?escapeHtml(bStore):'a loja'):'➕ Adicionar contato da loja'}</button>`;
+  return `<div class="card" style="--c:${cc}">
+    <div class="top" onclick="toggle('${id}')">
+      <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}</small></span>
+        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}
+        ${n>1?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
+      <div class="price">${brl(g.min)}</div>
+    </div>
+    ${cta}
+    <div class="offers" id="${id}">${offers}</div>
+  </div>`;
+}
+function toggle(id){ document.getElementById(id).classList.toggle('open'); }
+function hash(s){ let h=0; for(let i=0;i<s.length;i++){ h=(h<<5)-h+s.charCodeAt(i); h|=0; } return h; }
+function escapeHtml(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- CONTATOS / WHATSAPP ---------- */
+const BAKED_CONTACTS={};
+function loadLocalContacts(){ try{ return JSON.parse(localStorage.getItem('sc_contacts')||'{}'); }catch(e){ return {}; } }
+function saveLocalContacts(o){ try{ localStorage.setItem('sc_contacts',JSON.stringify(o)); }catch(e){} }
+let LOCAL_CONTACTS=loadLocalContacts();
+function getContact(store){ if(!store) return null;
+  return LOCAL_CONTACTS[store] || DETECTED_CONTACTS[store] || PRELOAD_CONTACTS[store] || BAKED_CONTACTS[store] || null; }
+function normalizeContact(v){ v=(v||'').trim(); if(!v) return null;
+  if(/^https?:\/\//i.test(v)||/chat\.whatsapp\.com/i.test(v)||/wa\.me/i.test(v))
+    return {type:'link',url:/^https?:\/\//i.test(v)?v:'https://'+v};
+  const d=v.replace(/\D/g,''); if(d.length<10) return null;
+  return {type:'phone',num:d.startsWith('55')?d:('55'+d)}; }
+function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
+function waFromCard(id,i){
+  const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];
+  const nc=normalizeContact(getContact(o.store));
+  if(!nc){ openContacts(o.store); return; }
+  const msg=encodeURIComponent(waMsg(o,g));
+  let url;
+  if(nc.type==='phone') url='https://wa.me/'+nc.num+'?text='+msg;
+  else { url=nc.url; if(/wa\.me\/\d/i.test(url)&&!/[?&]text=/.test(url)) url+='?text='+msg; }
+  window.open(url,'_blank');
+}
+function storesInUse(){ const s=new Set();
+  for(const g of GROUPS) for(const o of g.offers) if(o.store) s.add(o.store);
+  for(const k of Object.keys(DETECTED_CONTACTS)) s.add(k);
+  return [...s].sort(); }
+function openContacts(focus){
+  const stores=storesInUse();
+  let rows=stores.map(s=>{
+    const cur=getContact(s)||''; const has=!!normalizeContact(cur);
+    return `<div class="crow">
+      <div class="cst">${escapeHtml(s)} ${has?'<span class="ok">✓</span>':'<span class="no">sem contato</span>'}</div>
+      <input id="ci_${hash(s)}" value="${escapeHtml(cur)}" placeholder="Nº com DDD ou link wa.me / comunidade">
+    </div>`; }).join('');
+  if(!stores.length) rows='<div class="empty" style="padding:16px">Processe as listas primeiro.</div>';
+  document.getElementById('cpBody').innerHTML=rows;
+  document.getElementById('cpOverlay').classList.add('open');
+  if(focus){ const el=document.getElementById('ci_'+hash(focus)); if(el) setTimeout(()=>el.focus(),60); }
+}
+function saveContacts(){
+  for(const s of storesInUse()){
+    const el=document.getElementById('ci_'+hash(s)); if(!el) continue;
+    const v=el.value.trim();
+    if(v) LOCAL_CONTACTS[s]=v; else delete LOCAL_CONTACTS[s];
+  }
+  saveLocalContacts(LOCAL_CONTACTS);
+  document.getElementById('cpOverlay').classList.remove('open');
+  flash('Contatos salvos'); render();
+}
+function closeContacts(){ document.getElementById('cpOverlay').classList.remove('open'); }
+
+function copySummary(){
+  const q=(document.getElementById('q').value||'').toLowerCase().trim();
+  let items=GROUPS.filter(g=> (CAT==='Todas'||g.cond===CAT) &&
+    (!q || (g.name+' '+(g.storage||'')).toLowerCase().includes(q)));
+  const conds=COND_ORDER.filter(c=>items.some(g=>g.cond===c));
+  const d=new Date().toLocaleDateString('pt-BR');
+  let t=`📱 MENORES PREÇOS — ${d}\n`;
+  for(const c of conds){
+    t+=`\n━━━ ${c.toUpperCase()} ━━━\n`;
+    let sub=items.filter(g=>g.cond===c).sort((a,b)=>{
+      let ia=BRAND_ORDER.indexOf(a.brand), ib=BRAND_ORDER.indexOf(b.brand);
+      if(ia<0)ia=99; if(ib<0)ib=99; return ia-ib || a.name.localeCompare(b.name); });
+    let cur=null;
+    for(const g of sub){
+      if(g.brand!==cur){ cur=g.brand; t+=`\n*${(BRAND_LABEL[cur]||titleCase(cur)).toUpperCase()}*\n`; }
+      t+=`• ${titleCase(g.name)} ${g.storage||''} — ${brl(g.min)}\n`;
+    }
+  }
+  navigator.clipboard.writeText(t).then(()=>flash('Resumo copiado!')).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); flash('Resumo copiado!'); });
+}
+async function downloadCSV(){
+  let rows=[['categoria','marca','modelo','armazenamento','menor_preco','ofertas','lojas']];
+  for(const g of GROUPS){
+    const stores=[...new Set(g.offers.map(o=>o.store).filter(Boolean))].join(' / ');
+    rows.push([g.cond,BRAND_LABEL[g.brand]||g.brand,titleCase(g.name),g.storage||'',
+      g.min.toFixed(2).replace('.',','),g.offers.length,stores]);
+  }
+  const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const fn='precos_'+new Date().toISOString().slice(0,10)+'.csv';
+  // dentro do Claude usa a capacidade de download; num site hospedado cai no download normal
+  if(typeof claude!=='undefined' && claude.use){
+    try{ const d=await claude.use('downloads');
+      if(d){ await d.save({filename:fn,data:csv}); flash('CSV salvo!'); return; } }
+    catch(e){ if(e&&e.code==='declined') return; }
+  }
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fn;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000); flash('CSV baixado!');
+}
+let flashT;
+function flash(msg){ let el=document.getElementById('flash');
+  if(!el){ el=document.createElement('div'); el.id='flash';
+    el.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--win);color:#fff;padding:10px 18px;border-radius:30px;font-weight:600;font-size:14px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+    document.body.appendChild(el);} el.textContent=msg; el.style.opacity='1';
+  clearTimeout(flashT); flashT=setTimeout(()=>el.style.opacity='0',1600); }
+function editAgain(){ document.getElementById('results').classList.add('hide');
+  document.getElementById('inputArea').classList.remove('hide'); }
+function clearAll(){ document.getElementById('input').value=''; }
+function loadExample(){ document.getElementById('input').value=EXAMPLE; run(); }
+
+const SEED="";
+async function tryLiveData(firstTime){
+  try{
+    const r=await fetch('dados.json?ts='+Date.now(),{cache:'no-store'});
+    if(!r.ok) return false;
+    const d=await r.json();
+    if(!d || !d.combinedText) return false;
+    if(!firstTime && d.updatedAt && d.updatedAt===LIVE_UPDATED){ return true; } // sem mudança
+    PRELOAD_CONTACTS={}; for(const k in (d.contacts||{})) PRELOAD_CONTACTS[String(k).toUpperCase()]=d.contacts[k];
+    LIVE_UPDATED=d.updatedAt||new Date().toISOString();
+    document.getElementById('input').value=d.combinedText;
+    run(!firstTime);   // em refresh preserva filtro/busca
+    return true;
+  }catch(e){ return false; }
+}
+window.addEventListener('DOMContentLoaded', async ()=>{
+  const live=await tryLiveData(true);
+  if(!live && SEED){ document.getElementById('input').value=SEED; run(); }
+  setInterval(()=>tryLiveData(false), 30000);   // segue tentando o bot; a tela de espera vira lista sozinha
+});
+
+const EXAMPLE=`⚜️ M&F CELULARES ⚜️ — LISTA 01/12
+📱 IPHONE 13 — 128GB 🇺🇸
+🤍 Branco  🖤 Preto
+💸 R$ 1.720,00
+📱 IPHONE 13 PRO MAX — 256GB 🇺🇸
+💸 R$ 2.750,00
+📱 IPHONE 15 PRO — 128GB 🇺🇸 AB
+💸 R$ 3.200,00
+
+POINTCELLSP – Lista de Preços
+📲 13 128GB  GRADE A 🇺🇸
+💚VERDE💲*1.700,00*
+📲 15 pro 128GB  GRADE A 🇺🇸
+💙AZUL 💲*3.300,00*
+
+MF CELULARES | LISTA
+Redmi Note 17 — 256GB | 8GB RAM — R$ 1.470
+Preto, Roxo
+POCO X8 5G — 256GB | 12GB RAM — R$ 2.030
+Preto, Branco`;
 </script>
 </body>
 </html>

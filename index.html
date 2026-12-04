@@ -223,16 +223,21 @@
 <script>
 /* ---------- PARSER (v3 — validado nas listas reais de 03/12) ---------- */
 const PRICE_PATS = [
-  /(?:R\$|💸|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,
-  /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$)(?!\s*[:：]?\s*\d)/gu,
+  /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,              // emoji/R$ ANTES do número
+  /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$|💸|💵|💲|💰)(?!\s*[:：]?\s*\d)/gu,   // número ANTES de R$/$/emoji (ex.: 850,00💸)
   /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu
 ];
 function parsePrice(raw){
   let s=String(raw).replace(/[^\d.,]/g,'').replace(/[.,]+$/,'');
   if(!s) return null;
-  if(s.includes(',')){ const after=s.slice(s.lastIndexOf(',')+1);
-    if(after.length===3) s=s.replace(/[.,]/g,''); else s=s.replace(/\./g,'').replace(',','.'); }
-  else s=s.replace(/\./g,'');
+  const hasC=s.includes(','), hasD=s.includes('.');
+  if(hasC && hasD){                                   // tem os dois: o ÚLTIMO separador é o decimal
+    if(s.lastIndexOf(',')>s.lastIndexOf('.')) s=s.replace(/\./g,'').replace(',','.');  // 13.500,00 (BR)
+    else s=s.replace(/,/g,'');                                                          // 13,500.00 (US)
+  } else if(hasC){ const after=s.slice(s.lastIndexOf(',')+1);
+    if(after.length===3) s=s.replace(/,/g,''); else s=s.replace(',','.');               // 1,500=1500 | 850,00=850.00
+  } else if(hasD){ const after=s.slice(s.lastIndexOf('.')+1);
+    if(after.length===3) s=s.replace(/\./g,''); }                                       // 2.200=2200 (milhar); 1234.50 fica decimal
   const v=parseFloat(s); if(isNaN(v)||v<80||v>60000) return null; return v;
 }
 function extractPrices(line){
@@ -252,7 +257,8 @@ function firstPricePos(line){
   return best;
 }
 const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','airtag',
-  'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin'];
+  'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
+  'kingkong','king kong','cubot','doogee','oukitel','ulefone','blackview','oscal','fossibot','nothing phone'];
 function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
 function findStorage(text){
   let t=text.toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
@@ -322,7 +328,7 @@ function lineCond(line){
   if(/\basis\b|\bassis\b|as is|n[aã]o ativ/.test(l)) return 'As-is';
   if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
   if(/\bgrade\b/.test(l)) return 'Seminovo';
-  if(/🔋|bateria|\b\d{2,3}\s*%|\b\d{2,3}\/\d{2,3}\b/.test(line)) return 'Seminovo';
+  if(/🔋|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // só % / 🔋 de bateria; "12/128" é RAM/armazenamento, não bateria
   return null;
 }
 function isSectionCond(line){
@@ -365,17 +371,32 @@ const COLOR_MAP=[
 ];
 function detectColor(line){ const l=line.toLowerCase();
   for(const [re,name] of COLOR_MAP){ if(re.test(l)) return name; } return null; }
+// true se a linha é só cor/preço/capacidade/bateria (continuação do modelo de cima);
+// false se traz o nome de OUTRO aparelho (não deve colar no cabeçalho anterior)
+function soContinuacao(line){
+  let t=line.toLowerCase();
+  t=t.replace(/(?:r\$|💸|💵|💰|💲|\$)\s*[:：]?\s*\*?\s*[\d.,]+/g,' ');   // preços
+  t=t.replace(/\b\d{1,2}\s*\/\s*\d{1,4}\b/g,' ');                       // 12/256, 6/128 (ram/armazenamento)
+  t=t.replace(/\b\d+[.,]?\d*\s*(gb|tb|gigas?|mah|w)\b/g,' ');           // capacidades/bateria
+  t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
+  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*/g,' ');
+  for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');       // cores (mesmo grudadas)
+  // sobra algum TOKEN com letra (nome de outro aparelho, ex.: "A50", "note 60x")? então NÃO é continuação
+  const tokens=t.replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(Boolean);
+  return !tokens.some(tok=>/[a-z]/.test(tok));
+}
 function parse(text){
-  let store=null, header=null, headerCond=null, section=null;
+  let store=null, storeFromSender=false, header=null, headerCond=null, section=null, secBrand=null;
   const records=[]; const contacts={};
   for(let raw of String(text).split('\n')){
     let line=raw.replace(/\s+$/,'');
     const pm=line.match(PREFIX_RE);
-    if(pm){ const sender=pm[1].trim(); store=sender.toUpperCase(); section=null; header=null; headerCond=null;
+    if(pm){ const sender=pm[1].trim(); store=sender.toUpperCase(); storeFromSender=true; section=null; header=null; headerCond=null; secBrand=null;
       if(isPhone(sender) && !contacts[store]) contacts[store]=sender.trim();
       line=pm[2]; if(!line.trim()) continue; }
     if(!line.trim()){ continue; }
-    const st=detectStore(line); if(st) store=st;
+    // só deixa o texto definir a loja se a lista NÃO veio com o remetente no cabeçalho (ex.: lista colada)
+    const st=detectStore(line); if(st && !storeFromSender) store=st;
     const cm=line.match(WA_LINK_RE);
     if(cm && store){ contacts[store]=cm[0].startsWith('http')?cm[0]:'https://'+cm[0]; }
     else if(store && !contacts[store] && /whats|contato|pedido|vendas|atendimento|\btel\b/i.test(line)){
@@ -395,7 +416,7 @@ function parse(text){
       header=model; headerCond=cond;
     } else if(model && !prices.length){
       header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault();
-    } else if(prices.length && header){
+    } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || brandDefault();
       for(const p of prices) records.push({...header,price:p,store,cond,color:col,raw:line.trim()});
     } else if(!prices.length && lc && header){
@@ -412,7 +433,9 @@ let DETECTED_CONTACTS={}; let CARD_IDX={};
 let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
 const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
   'apple':'Apple',redmi:'Redmi',poco:'POCO',realme:'Realme',hotwav:'Hotwav',xiaomi:'Xiaomi',
-  galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin'};
+  galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin',
+  kingkong:'KingKong','king kong':'KingKong',cubot:'Cubot',doogee:'Doogee',oukitel:'Oukitel',
+  ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone'};
 const BRAND_ORDER=['iphone','ipad','macbook','airpods','samsung','galaxy','motorola','moto',
   'redmi','poco','realme','xiaomi','hotwav','garmin'];
 function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
@@ -429,8 +452,13 @@ function run(keepView){
   GROUPS=[];
   for(const [k,rs] of map){
     rs.sort((a,b)=>a.price-b.price);
-    GROUPS.push({key:k,brand:rs[0].brand,name:rs[0].name,storage:rs[0].storage,
-      cond:rs[0].cond,offers:rs,min:rs[0].price});
+    // parâmetro de preço: num grupo com várias ofertas, descarta preços absurdamente baixos
+    // (ex.: aparelho de outra marca que vazou pro grupo) — abaixo de 35% da mediana
+    let off=rs;
+    if(rs.length>=5){ const s=rs.map(r=>r.price).slice().sort((a,b)=>a-b); const med=s[Math.floor(s.length/2)];
+      const f=rs.filter(r=>r.price>=med*0.35); if(f.length>=2) off=f; }
+    GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,
+      cond:off[0].cond,offers:off,min:off[0].price});
   }
   const stores=new Set(recs.map(r=>r.store).filter(Boolean));
   document.getElementById('stats').innerHTML=

@@ -328,7 +328,9 @@ function lineCond(line){
 function isSectionCond(line){
   if(/r\$|💸|💲/i.test(line)) return null;
   const l=line.toLowerCase();
-  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l)) return lineCond(line);
+  // linha que já traz capacidade/modelo é um APARELHO, não um cabeçalho de seção (ex.: "iPhone 16 256GB CPO")
+  const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
+  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
   if(/^\s*[^a-z0-9]*\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
   return null;
 }

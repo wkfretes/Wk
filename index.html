@@ -592,12 +592,15 @@ function getContact(store){ if(!store) return null;
 function normalizeContact(v){ v=(v||'').trim(); if(!v) return null;
   if(/^https?:\/\//i.test(v)||/chat\.whatsapp\.com/i.test(v)||/wa\.me/i.test(v))
     return {type:'link',url:/^https?:\/\//i.test(v)?v:'https://'+v};
-  let d=v.replace(/\D/g,'');
-  if(d.startsWith('55')) d=d.slice(2);                 // tira o DDI pra validar o número nacional
-  if(d.length!==10 && d.length!==11) return null;      // DDD(2)+8/9 dígitos; mais que isso é LID/ inválido
-  const ddd=+d.slice(0,2); if(ddd<11||ddd>99) return null;
-  if(d.length===11 && d[2]!=='9') return null;         // celular de 9 dígitos começa com 9
-  return {type:'phone',num:'55'+d}; }
+  const d=v.replace(/\D/g,''); if(!d) return null;
+  // BR já com DDI (55 + DDD + 8/9 dígitos)
+  if(d.startsWith('55') && (d.length===12||d.length===13)){ const ddd=+d.slice(2,4); if(ddd>=11&&ddd<=99) return {type:'phone',num:d}; }
+  // BR nacional digitado à mão (10 ou 11 dígitos; celular de 11 tem 9 no 3º)
+  if(d.length===10 || d.length===11){ const ddd=+d.slice(0,2);
+    if(ddd>=11 && ddd<=99 && (d.length===10 || d[2]==='9')) return {type:'phone',num:'55'+d}; }
+  // internacional já com DDI (ex.: +961 Líbano, +971, +1). 8–13 dígitos; 14+ é LID/ inválido
+  if(d.length>=8 && d.length<=13) return {type:'phone',num:d};
+  return null; }
 function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
 function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];

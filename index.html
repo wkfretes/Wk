@@ -255,7 +255,9 @@ const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','
   'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin'];
 function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
 function findStorage(text){
-  let t=text.toLowerCase().replace(/1\s*tera/g,'1tb');
+  let t=text.toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
+  // "256g" (um só g) = 256GB — só nos tamanhos reais, pra não confundir com 4G/5G de rede
+  t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
   const re=/(\d+)\s*(gb|tb)/g; let m;
   while((m=re.exec(t))){ const tail=t.slice(re.lastIndex, re.lastIndex+6); if(tail.includes('ram')) continue;
     return (m[1]+m[2].toUpperCase()); }
@@ -287,6 +289,7 @@ function cleanName(text){
   for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
   n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
+  n=n.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,' ');   // "256g" = memória, fora do nome
   n=n.replace(/\b(32|64|128|256|512|1024)\b/g,' ');
   n=n.replace(/\bgb\b/g,' ').replace(/\btb\b/g,' ').replace(/\br\b/g,' ');
   n=n.replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
@@ -589,8 +592,12 @@ function getContact(store){ if(!store) return null;
 function normalizeContact(v){ v=(v||'').trim(); if(!v) return null;
   if(/^https?:\/\//i.test(v)||/chat\.whatsapp\.com/i.test(v)||/wa\.me/i.test(v))
     return {type:'link',url:/^https?:\/\//i.test(v)?v:'https://'+v};
-  const d=v.replace(/\D/g,''); if(d.length<10) return null;
-  return {type:'phone',num:d.startsWith('55')?d:('55'+d)}; }
+  let d=v.replace(/\D/g,'');
+  if(d.startsWith('55')) d=d.slice(2);                 // tira o DDI pra validar o número nacional
+  if(d.length!==10 && d.length!==11) return null;      // DDD(2)+8/9 dígitos; mais que isso é LID/ inválido
+  const ddd=+d.slice(0,2); if(ddd<11||ddd>99) return null;
+  if(d.length===11 && d[2]!=='9') return null;         // celular de 9 dígitos começa com 9
+  return {type:'phone',num:'55'+d}; }
 function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
 function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];

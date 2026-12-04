@@ -225,7 +225,9 @@
 const PRICE_PATS = [
   /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,              // emoji/R$ ANTES do número
   /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$|💸|💵|💲|💰)(?!\s*[:：]?\s*\d)/gu,   // número ANTES de R$/$/emoji (ex.: 850,00💸)
-  /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu
+  /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu,
+  // número PURO de 4–5 dígitos (ex.: Pro Phone escreve só "15300"); evita capacidade/bateria/fração
+  /(?<![\d.,\/])(\d{4,5})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/giu
 ];
 function parsePrice(raw){
   let s=String(raw).replace(/[^\d.,]/g,'').replace(/[.,]+$/,'');
@@ -271,15 +273,17 @@ function findStorage(text){
   if(bare) return bare[1]+'GB';
   return null;
 }
-const COLORS=['branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
+const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space black','jet black','light gold',
+  'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
-  'vermelho','star','night sky','nigh sky','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'sky teal','midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green',
-  'cinza','grafite','skyblue','space grey','light gold','grey','gray'];
+  'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green',
+  'cinza','grafite','skyblue','grey','gray'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
-  'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem'];
+  'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
+  'wi-fi','chip virtual','virtual','inch','polegada','polegadas'];
 function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 function cleanName(text){
   let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
@@ -309,6 +313,15 @@ function parseModel(line){
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
        /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
+  // Apple Watch — vendedores escrevem "SERIE ULTRA 3 49MM", "SERIE SE 3 40MM", "SERIES 10 46MM" (sem "apple watch")
+  if(brand==null && /\b\d{2}\s?mm\b/.test(low) && /serie|ultra|\bse\b|watch|gps|pulseira|celular|milan|nike|hermes/.test(low)){
+    const mm=(low.match(/\b(\d{2})\s?mm\b/)||[])[1];
+    const mU=low.match(/ultra\s*(\d)?/), mSe=low.match(/\bse\b\s*(\d)?/), mSerie=low.match(/serie[s]?\s*(\d{1,2})/);
+    let serie=''; if(mU) serie='ultra'+(mU[1]?(' '+mU[1]):''); else if(mSe) serie='se'+(mSe[1]?(' '+mSe[1]):'');
+      else if(mSerie) serie='series '+mSerie[1];
+    const nm=('apple watch '+serie+(mm?(' '+mm+'mm'):'')).replace(/\s+/g,' ').trim();
+    return {brand:'apple watch', name:nm, storage:null};
+  }
   if(brand==null) return null;
   const storage=findStorage(line);
   const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
@@ -408,6 +421,11 @@ function parse(text){
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
     const model=parseModel(modelSrc);
+    // cabeçalho de OUTRO produto não reconhecido (relógio/tablet/acessório) → zera o cabeçalho,
+    // pra o preço dele não colar no celular anterior (ex.: Apple Watch "SERIE ULTRA 49MM", iPad "11 INCH")
+    const novoProduto = line.includes('♻') ||
+      /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
+    if(novoProduto && !model){ header=null; headerCond=null; continue; }
     const lc=lineCond(line);
     const col=detectColor(line);
     if(model && prices.length){
@@ -435,9 +453,10 @@ const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPod
   'apple':'Apple',redmi:'Redmi',poco:'POCO',realme:'Realme',hotwav:'Hotwav',xiaomi:'Xiaomi',
   galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin',
   kingkong:'KingKong','king kong':'KingKong',cubot:'Cubot',doogee:'Doogee',oukitel:'Oukitel',
-  ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone'};
-const BRAND_ORDER=['iphone','ipad','macbook','airpods','samsung','galaxy','motorola','moto',
-  'redmi','poco','realme','xiaomi','hotwav','garmin'];
+  ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone',
+  'apple watch':'Apple Watch',ipad:'iPad'};
+const BRAND_ORDER=['iphone','ipad','apple watch','macbook','airpods','samsung','galaxy','motorola','moto',
+  'redmi','poco','realme','xiaomi','hotwav','garmin','kingkong','cubot'];
 function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
   .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
   .replace(/Ipad/,'iPad').replace(/Macbook/,'MacBook').replace(/Airpods/,'AirPods')

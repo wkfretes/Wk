@@ -4,6 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sistema de Mineração</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b8860b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sistema de Mineração">
+<meta name="description" content="Painel interno — Sistema de Mineração">
+<meta property="og:title" content="Sistema de Mineração">
+<meta property="og:description" content="Painel interno">
+<meta property="og:image" content="icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -232,6 +244,7 @@
       <button class="ghost" onclick="copySummary()">📋 Copiar resumo</button>
       <button class="ghost" onclick="openContacts()">📇 Contatos das lojas</button>
       <button class="ghost" onclick="downloadCSV()">⬇️ Baixar CSV</button>
+      <button id="installBtn" class="ghost hide" onclick="instalarApp()">📲 Instalar app</button>
     </div>
     <div id="list"></div>
   </div>
@@ -275,6 +288,20 @@ function logout(){ try{ localStorage.removeItem('wk_auth'); }catch{} location.re
   let ok = false; try{ ok = localStorage.getItem('wk_auth') === '1'; }catch{}
   if(ok){ const o = document.getElementById('loginOverlay'); if(o) o.style.display = 'none'; }
 })();
+/* ---------- PWA: instalar no celular e no computador ---------- */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  const b = document.getElementById('installBtn'); if(b) b.classList.remove('hide');
+});
+async function instalarApp(){
+  if(!deferredPrompt){ alert('No seu navegador, use o menu ⋮ > "Instalar app" ou "Adicionar à tela inicial".'); return; }
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice.catch(()=>{});
+  deferredPrompt = null;
+  const b = document.getElementById('installBtn'); if(b) b.classList.add('hide');
+}
+if('serviceWorker' in navigator){ window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
 /* ---------- PARSER (v4 — RAM como campo próprio + canonicalização de duplicatas) ---------- */
 const PRICE_PATS = [
   /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,              // emoji/R$ ANTES do número

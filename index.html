@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#b8860b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -244,7 +244,7 @@
       <button class="ghost" onclick="copySummary()">📋 Copiar resumo</button>
       <button class="ghost" onclick="openContacts()">📇 Contatos das lojas</button>
       <button class="ghost" onclick="downloadCSV()">⬇️ Baixar CSV</button>
-      <button id="installBtn" class="ghost hide" onclick="instalarApp()">📲 Instalar app</button>
+      <button id="installBtn" class="ghost" onclick="instalarApp()">📲 Instalar app</button>
     </div>
     <div id="list"></div>
   </div>
@@ -295,11 +295,10 @@ window.addEventListener('beforeinstallprompt', e => {
   const b = document.getElementById('installBtn'); if(b) b.classList.remove('hide');
 });
 async function instalarApp(){
-  if(!deferredPrompt){ alert('No seu navegador, use o menu ⋮ > "Instalar app" ou "Adicionar à tela inicial".'); return; }
+  if(!deferredPrompt){ alert('Para instalar: no Android, no menu ⋮ do Chrome, toque em "Adicionar à tela inicial". No iPhone, no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".'); return; }
   deferredPrompt.prompt();
   await deferredPrompt.userChoice.catch(()=>{});
   deferredPrompt = null;
-  const b = document.getElementById('installBtn'); if(b) b.classList.add('hide');
 }
 if('serviceWorker' in navigator){ window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
 /* ---------- PARSER (v4 — RAM como campo próprio + canonicalização de duplicatas) ---------- */

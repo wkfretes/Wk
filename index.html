@@ -387,7 +387,7 @@ const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
@@ -552,7 +552,9 @@ const WA_LINK_RE=/(?:https?:\/\/)?(?:chat\.whatsapp\.com\/[A-Za-z0-9]+|wa\.me\/\
 const PREFIX_RE=/^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+?):\s?(.*)$/;
 function isPhone(s){ const d=s.replace(/\D/g,''); return d.length>=8 && /^\+?[\d ()\-]+$/.test(s.trim()); }
 const COLOR_MAP=[
-  [/night\s*sky|nigh\s*sky/,'Night Sky'],[/space\s*gr[ae]y|grafite|graphite|cinza|\bgr[ae]y\b/,'Grafite'],
+  [/night\s*sky|nigh\s*sky/,'Preto'],[/space\s*gr[ae]y|grafite|graphite|cinza|\bgr[ae]y\b/,'Grafite'],
+  [/teal|\bsage\b/,'Verde'],[/ultramarine/,'Azul'],[/indigo|\u00edndigo/,'Azul'],[/citrus|c\u00edtrus/,'Amarelo'],
+  [/clacier/,'Glacial'],[/\bsky\b/,'Azul'],
   [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
   [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordo'],[/glacial|glacier/,'Glacial'],
   [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
@@ -561,8 +563,20 @@ const COLOR_MAP=[
   [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
   [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze']
 ];
+// Emoji de cor vira cor em português (ex.: "💙 💰8.900" = Azul, "⚫️10450" = Preto).
+const EMOJI_COLORS=[
+  ['🟣','Roxo'],['🟠','Laranja'],['🔴','Vermelho'],['🟢','Verde'],['🟡','Amarelo'],
+  ['🔵','Azul'],['⚫','Preto'],['⚪','Branco'],['🟤','Marrom'],['🩵','Azul'],
+  ['💙','Azul'],['💚','Verde'],['💜','Roxo'],['🧡','Laranja'],['💛','Amarelo'],
+  ['❤️','Vermelho'],['♥️','Vermelho'],['🖤','Preto'],['🤍','Branco'],['🤎','Marrom'],
+  ['🩷','Rosa'],['🍷','Bordo'],['🩶','Grafite'],['⬛','Preto'],['⬜','Branco'],
+  ['🟥','Vermelho'],['🟧','Laranja'],['🟨','Amarelo'],['🟩','Verde'],['🟦','Azul'],
+  ['🟪','Roxo'],['🟫','Marrom']
+];
 function detectColor(line){ const l=line.toLowerCase();
-  for(const [re,name] of COLOR_MAP){ if(re.test(l)) return name; } return null; }
+  for(const [re,name] of COLOR_MAP){ if(re.test(l)) return name; }   // a palavra manda; o emoji só vale quando não há palavra
+  for(const [em,name] of EMOJI_COLORS){ if(line.includes(em)) return name; }
+  return null; }
 // true se a linha é só cor/preço/capacidade/bateria (continuação do modelo de cima);
 // false se traz o nome de OUTRO aparelho (não deve colar no cabeçalho anterior)
 function soContinuacao(line){
@@ -580,7 +594,7 @@ function soContinuacao(line){
   return !tokens.some(tok=>/[a-z]/.test(tok));
 }
 function parse(text){
-  let store=null, storeFromSender=false, header=null, headerCond=null, headerPrice=null, section=null, secBrand=null;
+  let store=null, storeFromSender=false, header=null, headerCond=null, headerPrice=null, section=null, secBrand=null, pendingColors=[];
   const records=[]; const contacts={};
   for(let raw of String(text).split('\n')){
     let line=raw.replace(/\s+$/,'');
@@ -600,8 +614,8 @@ function parse(text){
     if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim())){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
     }
-    const sc=isSectionCond(line); if(sc){ section=sc; header=null; headerCond=null; headerPrice=null; continue; }
-    if(isDivider(line)){ section=null; header=null; headerCond=null; headerPrice=null; }
+    const sc=isSectionCond(line); if(sc){ section=sc; header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
+    if(isDivider(line)){ section=null; header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
     const prices=extractPrices(line);
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
@@ -616,16 +630,21 @@ function parse(text){
     if(model && prices.length){
       const cond=lc || (model.brand==='iphone'?section:null) || brandDefault();
       for(const p of prices) records.push({...model,price:p,store,cond,color:col,raw:line.trim()});
-      header=model; headerCond=cond; headerPrice=prices[0];
+      header=model; headerCond=cond; headerPrice=prices[0]; pendingColors=[];
     } else if(model && !prices.length){
-      header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault(); headerPrice=null;
+      header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault(); headerPrice=null; pendingColors=[];
     } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || brandDefault();
       headerPrice=prices[0]; headerCond=cond;   // preço do cabeçalho: as linhas só de cor herdam ele
-      for(const p of prices) records.push({...header,price:p,store,cond,color:col,raw:line.trim()});
+      const cols=pendingColors.length?pendingColors:[col];
+      for(const p of prices) for(const cc of cols) records.push({...header,price:p,store,cond,color:cc,raw:line.trim()});
+      pendingColors=[];
     } else if(!prices.length && col && header && headerPrice!=null){
       // linha só de cor que herda o preço do modelo (ex.: HM: "🔵GLACIER" sob "IPHONE 18 ... 💰8.640")
       records.push({...header,price:headerPrice,store,cond:headerCond||brandDefault(),color:col,raw:line.trim()});
+    } else if(!prices.length && col && header && headerPrice==null){
+      // cor sem preço ainda: vale pro preço da próxima linha (ex.: "🩵 TEAL" / "💙 ULTRAMARINE" / "R$ 4.350")
+      if(!pendingColors.includes(col)) pendingColors.push(col);
     } else if(!prices.length && lc && header){
       headerCond=lc;
     }

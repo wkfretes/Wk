@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WK · Buscador de Preços</title>
+<title>Sistema de Mineração</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -168,16 +168,37 @@
   .note b{color:var(--txt)}
   a{color:var(--accent2)}
   .hide{display:none}
+  /* login interno */
+  .login-overlay{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:28px 24px;width:100%;max-width:340px;text-align:center}
+  .login-card h2{font-family:var(--num);font-size:20px;margin:0 0 4px}
+  .login-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .login-card input{width:100%;padding:12px 14px;border:1px solid var(--line2);border-radius:11px;font-size:16px;font-family:var(--ui);margin-bottom:10px;text-align:center;letter-spacing:.1em}
+  .login-card input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+  .login-card .primary{width:100%;padding:12px}
+  .login-err{color:#dc2626;font-size:13px;min-height:18px;margin-top:10px}
 </style>
 </head>
 <body>
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-card">
+    <h2>Sistema de Mineração</h2>
+    <p>Acesso interno — digite a senha da equipe</p>
+    <form onsubmit="tentarLogin(event)">
+      <input id="loginPass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Senha" autofocus>
+      <button class="primary" type="submit">Entrar</button>
+    </form>
+    <div id="loginErr" class="login-err"></div>
+  </div>
+</div>
 <header>
   <div class="hdr">
     <div class="brandmark">
-      <h1>Buscador de Preços</h1>
-      <div class="sub">O menor preço de cada modelo, ao vivo</div>
+      <h1>Sistema de Mineração</h1>
+      <div class="sub">Painel interno</div>
     </div>
     <div id="hdrLive" class="hdr-live off"><span class="pulse"></span>aguardando</div>
+    <button class="ghost" style="padding:6px 10px;font-size:12px" onclick="logout()" title="Sair e pedir a senha de novo">Sair</button>
   </div>
 </header>
 
@@ -232,6 +253,28 @@
 </div>
 
 <script>
+/* ---------- LOGIN INTERNO (senha única; no arquivo fica só o hash SHA-256, não a senha) ---------- */
+const SENHA_HASH = 'e9e5e22def038affef04c1f1239fa8a7daeeea3fc12c7f8b260164544928ff6b';
+async function sha256Hex(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+async function tentarLogin(e){
+  if(e) e.preventDefault();
+  const v = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginErr');
+  if(!v){ err.textContent = 'Digite a senha.'; return; }
+  if(await sha256Hex(v) === SENHA_HASH){
+    try{ localStorage.setItem('wk_auth','1'); }catch{}
+    document.getElementById('loginOverlay').style.display = 'none';
+  } else {
+    err.textContent = 'Senha incorreta. Tente de novo.';
+    document.getElementById('loginPass').value = '';
+    document.getElementById('loginPass').focus();
+  }
+}
+function logout(){ try{ localStorage.removeItem('wk_auth'); }catch{} location.reload(); }
+(function(){
+  let ok = false; try{ ok = localStorage.getItem('wk_auth') === '1'; }catch{}
+  if(ok){ const o = document.getElementById('loginOverlay'); if(o) o.style.display = 'none'; }
+})();
 /* ---------- PARSER (v4 — RAM como campo próprio + canonicalização de duplicatas) ---------- */
 const PRICE_PATS = [
   /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,              // emoji/R$ ANTES do número

@@ -394,6 +394,19 @@ const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
   'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha'];
+/* ---------- VARIANTES (HN / E-Sim / LL/A / J/P): são uma categoria, não um modelo ----------
+   "iPhone 16 HN", "iPhone 16 E Sim Chip" e "iPhone 16" são o MESMO aparelho:
+   a variante sai do nome, vira o campo `variant` da oferta e os grupos se fundem.
+   "Ativado" não é variante: é condição Seminovo (lacrado não seria ativado). */
+function parseVariant(text){
+  const l=String(text||'').toLowerCase();
+  const out=[];
+  if(/\bhn\b/.test(l)) out.push('HN');
+  if(/\be[-\s]?sim\b/.test(l) || /\bchip\s*f[ií]sico\b/.test(l)) out.push('E-Sim');
+  if(/\bll\s*\/\s*a\b/.test(l)) out.push('LL/A');
+  if(/\bj\s*\/\s*p\b/.test(l)) out.push('J/P');
+  return out.length ? out.join(' · ') : null;
+}
 function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 function cleanName(text){
   let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
@@ -412,6 +425,12 @@ function cleanName(text){
   n=n.replace(/\bram\b/g,' ');
   n=n.replace(/1\s*tera|tera/g,' ');
   for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
+  // variantes: HN / E-Sim / LL/A / J/P e "ativado" (condição, não nome)
+  n=n.replace(/\bhn\b/g,' ');
+  n=n.replace(/\be[-\s]?sim(\s+chip)?\b/g,' ');
+  n=n.replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
+  n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
+  n=n.replace(/\bativad[oa]\b/g,' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
   n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
   n=n.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,' ');   // "256g" = memória, fora do nome
@@ -486,7 +505,7 @@ function parseModel(line){
   const name=canonicalName(cleanName(nameSrc), brand);
   if(!name) return null;
   if(name.split(' ').length>5) return null;
-  return {brand,name,storage,ram};
+  return {brand,name,storage,ram,variant:parseVariant(line)};
 }
 /* ---------- CATEGORIAS (condição) ---------- */
 const COND_COLORS={Lacrado:'#2563eb',Seminovo:'#d97706',CPO:'#9333ea','As-is':'#64748b','Réplica':'#e11d48'};
@@ -496,7 +515,9 @@ function lineCond(line){
   if(/r[eé]plica/.test(l)) return 'Réplica';
   if(/\bcpo\b/.test(l)) return 'CPO';
   if(/semi\s?novo|seminovo|\bswap\b|usado|vitrine|avarias|com mensagem/.test(l)) return 'Seminovo';
-  if(/\basis\b|\bassis\b|as is|n[aã]o ativ/.test(l)) return 'As-is';
+  if(/n[aã]o\s+ativad/.test(l)) return 'Lacrado';
+  if(/ativad[oa]/.test(l)) return 'Seminovo';
+  if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
   if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
   if(/\bgrade\b/.test(l)) return 'Seminovo';
   if(/🔋|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // só % / 🔋 de bateria; "12/128" é RAM/armazenamento, não bateria
@@ -614,7 +635,7 @@ function parse(text){
 }
 
 /* ---------- ESTADO / UI ---------- */
-let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas'; let RAMF='Todas'; let VARF='Todas'; let BRANDMENU_OPEN=false;
+let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas'; let RAMF='Todas'; let VARF='Todas'; let VARIANTF='Todas'; let BRANDMENU_OPEN=false;
 let DETECTED_CONTACTS={}; let CARD_IDX={};
 let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
 const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
@@ -645,13 +666,14 @@ function run(keepView){
     if(rs.length>=5){ const s=rs.map(r=>r.price).slice().sort((a,b)=>a-b); const med=s[Math.floor(s.length/2)];
       const f=rs.filter(r=>r.price>=med*0.35); if(f.length>=2) off=f; }
     GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,ram:off[0].ram,
-      cond:off[0].cond,offers:off,min:off[0].price});
+      cond:off[0].cond,offers:off,min:off[0].price,
+      variants:[...new Set(off.map(o=>o.variant).filter(Boolean))]});
   }
   const stores=new Set(recs.map(r=>r.store).filter(Boolean));
   document.getElementById('stats').innerHTML=
     stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
   updateHdrLive();
-  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; BRANDMENU_OPEN=false; }
+  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; BRANDMENU_OPEN=false; }
   else { if(!GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
          if(BRANDF!=='Todas' && !GROUPS.some(g=>g.brand===BRANDF)) BRANDF='Todas';
          if(RAMF!=='Todas' && !GROUPS.some(g=>g.ram===RAMF)) RAMF='Todas'; }
@@ -773,28 +795,37 @@ function buildFilterPanel(){
     for(const s of rams) h+=`<button class="catbtn sm ${RAMF===s?'on':''}" onclick="setRam('${s}')">${s}</button>`;
     h+=`</div>`;
   }
+  const vc={}; for(const g of base) for(const o of g.offers){ if(o.variant) for(const v of o.variant.split(' · ')) vc[v]=(vc[v]||0)+1; }
+  const vars=Object.keys(vc).sort((a,b)=>vc[b]-vc[a]);
+  if(vars.length>1){
+    h+=`<div class="frow"><span class="fil-label">Versão</span>`+
+       `<button class="catbtn sm ${VARIANTF==='Todas'?'on':''}" onclick="setVariantF('Todas')">Todas</button>`;
+    for(const v of vars) h+=`<button class="catbtn sm ${VARIANTF===v?'on':''}" onclick="setVariantF('${v}')">${v}</button>`;
+    h+=`</div>`;
+  }
   if(cols.length){
     h+=`<div class="frow"><span class="fil-label">Cor</span>`+
        `<button class="catbtn sm ${COL==='Todas'?'on':''}" onclick="setCol('Todas')">Todas</button>`;
     for(const c of cols) h+=`<button class="catbtn sm ${COL===c?'on':''}" onclick="setCol('${c}')">${c}</button>`;
     h+=`</div>`;
   }
-  if((STOR!=='Todas')||(COL!=='Todas')||(RAMF!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
+  if((STOR!=='Todas')||(COL!=='Todas')||(RAMF!=='Todas')||(VARIANTF!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
   el.innerHTML = h || '<div class="fil-empty">Sem variações pra filtrar.</div>';
 }
+function setVariantF(v){ VARIANTF=v; buildFilterPanel(); updateFilterBtn(); render(); }
 function setStor(s){ STOR=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function setRam(s){ RAMF=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function setCol(c){ COL=c; buildFilterPanel(); updateFilterBtn(); render(); }
-function clearFilters(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
+function clearFilters(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARIANTF='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
 function toggleFilters(){ const el=document.getElementById('filterPanel'); el.classList.toggle('hide'); buildFilterPanel(); updateFilterBtn(); }
 function updateFilterBtn(){
   const b=document.getElementById('filterBtn'); if(!b) return;
-  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0)+(RAMF!=='Todas'?1:0);
+  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0)+(RAMF!=='Todas'?1:0)+(VARIANTF!=='Todas'?1:0);
   const open=!document.getElementById('filterPanel').classList.contains('hide');
   b.classList.toggle('on', n>0||open);
   b.textContent = n? ('⚙ Filtros · '+n) : '⚙ Filtros';
 }
-function onSearch(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARF='Todas'; buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
+function onSearch(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
 function setSort(s){ SORT=s;
   document.getElementById('sB').classList.toggle('on',s==='brand');
   document.getElementById('sP').classList.toggle('on',s==='price'); render(); }
@@ -802,17 +833,20 @@ function setSort(s){ SORT=s;
 function render(){
   buildVariantBar();
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
-  const expand = !!q || STOR!=='Todas' || COL!=='Todas' || RAMF!=='Todas' || VARF!=='Todas';
+  const expand = !!q || STOR!=='Todas' || COL!=='Todas' || RAMF!=='Todas' || VARF!=='Todas' || VARIANTF!=='Todas';
   let items=GROUPS.filter(g=>
     (CAT==='Todas'||g.cond===CAT) &&
     (BRANDF==='Todas'||g.brand===BRANDF) &&
     (STOR==='Todas'||g.storage===STOR) &&
     (RAMF==='Todas'||g.ram===RAMF) &&
     (VARF==='Todas'||iphoneVariant(g.name)===VARF) &&
+    (VARIANTF==='Todas'||g.offers.some(o=>o.variant&&o.variant.split(' · ').includes(VARIANTF))) &&
     (COL==='Todas'||g.offers.some(o=>o.color===COL)) &&
     (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')).toLowerCase().includes(q)));
   items=items.map(g=>{
-    const ov=(COL==='Todas')?g.offers:g.offers.filter(o=>o.color===COL);
+    let ov=g.offers;
+    if(COL!=='Todas') ov=ov.filter(o=>o.color===COL);
+    if(VARIANTF!=='Todas') ov=ov.filter(o=>o.variant&&o.variant.split(' · ').includes(VARIANTF));
     return {...g, offers:ov, min: ov.length?ov[0].price:g.min};
   });
   const list=document.getElementById('list');
@@ -852,9 +886,10 @@ function card(g,expand){
   g.offers.forEach((o,i)=>{
     const wb=`<button class="wabtn" onclick="event.stopPropagation();waFromCard('${id}',${i})" title="Abrir conversa da loja">💬</button>`;
     const colTag=o.color?`<span class="ocolor">${o.color}</span>`:'';
+    const varTag=o.variant?`<span class="ocolor">${o.variant}</span>`:'';
     offers+=`<div class="offer ${i===0?'best':''}">
       <div><div class="op">${brl(o.price)}</div><div class="raw">${escapeHtml(o.raw).slice(0,120)}</div></div>
-      <div class="oright"><span class="os">${o.store?escapeHtml(o.store):'—'}${colTag}</span>${wb}</div></div>`;
+      <div class="oright"><span class="os">${o.store?escapeHtml(o.store):'—'}${varTag}${colTag}</span>${wb}</div></div>`;
   });
   const sch=stores.length?`<span class="chip">${escapeHtml(stores[0])}${stores.length>1?' +'+(stores.length-1):''}</span>`:'';
   const cc=COND_COLORS[g.cond]||'#64748b';
@@ -866,7 +901,7 @@ function card(g,expand){
   return `<div class="card" style="--c:${cc}">
     <div class="top" onclick="toggle('${id}')">
       <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}${g.ram? ' \u00b7 '+g.ram+' RAM':''}</small></span>
-        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}${g.ram?`<span class="chip">${g.ram} RAM</span>`:''}
+        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}${g.ram?`<span class="chip">${g.ram} RAM</span>`:''}${(g.variants||[]).map(v=>`<span class="chip">${v}</span>`).join('')}
         ${(n>1&&!expand)?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
       <div class="price">${brl(g.min)}</div>
     </div>

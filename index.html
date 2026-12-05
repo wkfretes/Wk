@@ -62,6 +62,11 @@
   /* category pills */
   .cats{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 2px}
   .brands{margin:8px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
+  .brandmenu{margin:8px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
+  .brandmenu .cats{margin:4px 0 2px}
+  #brandMenuBtn.on{border-color:var(--accent);color:var(--accent)}
+  .variantbar{margin:10px 0 2px}
+  .variantbar .fil-label{min-width:0}
   .catbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;font-size:13px;border-radius:999px;
     background:var(--panel);border:1px solid var(--line);color:var(--muted);font-weight:600;cursor:pointer;transition:all .15s}
   .catbtn:hover{color:var(--txt);border-color:var(--line2)}
@@ -188,7 +193,10 @@
   <div id="results" class="hide">
     <div class="stats" id="stats"></div>
     <div id="cats" class="cats"></div>
-    <div id="brands" class="cats brands"></div>
+    <div class="brandmenu">
+      <button id="brandMenuBtn" class="ghost" onclick="toggleBrandMenu()">🏷 Marcas: <span id="brandMenuLabel">Todas</span> ▾</button>
+      <div id="brands" class="cats brands hide"></div>
+    </div>
     <div class="controls">
       <input id="q" placeholder="Buscar aparelho… (ex: 13 pro max, redmi, poco)" oninput="onSearch()">
       <button id="filterBtn" class="ghost" onclick="toggleFilters()">⚙ Filtros</button>
@@ -197,6 +205,7 @@
         <button id="sP" onclick="setSort('price')">Menor preço</button>
       </div>
     </div>
+    <div id="variantBar" class="cats variantbar hide"></div>
     <div id="filterPanel" class="fpanel hide"></div>
     <div class="actions">
       <button class="ghost" onclick="copySummary()">📋 Copiar resumo</button>
@@ -223,7 +232,7 @@
 </div>
 
 <script>
-/* ---------- PARSER (v3 — validado nas listas reais de 03/12) ---------- */
+/* ---------- PARSER (v4 — RAM como campo próprio + canonicalização de duplicatas) ---------- */
 const PRICE_PATS = [
   /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,              // emoji/R$ ANTES do número
   /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$|💸|💵|💲|💰)(?!\s*[:：]?\s*\d)/gu,   // número ANTES de R$/$/emoji (ex.: 850,00💸)
@@ -264,17 +273,46 @@ const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','
   'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
   'kingkong','king kong','cubot','doogee','oukitel','ulefone','blackview','oscal','fossibot','nothing phone'];
 function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
-function findStorage(text){
-  let t=text.toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
+const RAM_VALUES=[2,3,4,6,8,12,16,24,32,36,48,64];
+const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
+// RAM e armazenamento são coisas diferentes: "8/256", "4GB RAM", "256GB | 8GB RAM",
+// "MacBook 16GB 256GB" (1º GB = RAM, 2º = armazenamento). Retorna os dois separados.
+function parseSpecs(text){
+  let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
   // "256g" (um só g) = 256GB — só nos tamanhos reais, pra não confundir com 4G/5G de rede
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
-  const re=/(\d+)\s*(gb|tb)/g; let m;
-  while((m=re.exec(t))){ const tail=t.slice(re.lastIndex, re.lastIndex+6); if(tail.includes('ram')) continue;
-    return (m[1]+m[2].toUpperCase()); }
-  const bare=t.match(/\b(32|64|128|256|512|1024)\b/);
-  if(bare) return bare[1]+'GB';
-  return null;
+  // 1) "8/256", "12/128", "8+256", "4+128" = RAM / armazenamento
+  let m=t.match(/\b(\d{1,2})\s*[\/+ ]\s*(\d{2,4})\s*(gb|tb)?\b/);
+  // o padrão acima exige / ou +; o espaço sozinho ("8 256") é ambíguo, então revalida:
+  if(m && !/[\/+ ]/.test(t.slice(t.indexOf(m[0]), t.indexOf(m[0])+m[0].length))) m=null;
+  if(m && /[\/+]/.test(m[0]) && RAM_VALUES.includes(+m[1]) && STORAGE_VALUES.includes(+m[2])){
+    return {storage:(m[2]+(m[3]||'GB').toUpperCase()), ram:m[1]+'GB'};
+  }
+  // 2) RAM explícita: "8GB RAM", "4ram", "RAM 8GB", "8 GB de RAM"
+  let rm=t.match(/\b(\d{1,2})\s*(?:gb\s*)?ram\b/) || t.match(/\bram\s*(?:de\s*)?(\d{1,2})\s*(?:gb)?\b/);
+  let ram=rm ? (rm[1]+'GB') : null;
+  const gbs=[...t.matchAll(/(\d+)\s*(gb|tb)/g)].map(x=>({v:+x[1], u:x[2].toUpperCase()}));
+  let storage=null;
+  if(gbs.length){
+    if(ram){
+      // "256GB | 8GB RAM": o GB que NÃO é a RAM é o armazenamento
+      const other=gbs.find(g=>g.v!==+ram.replace('GB',''));
+      storage=other ? (other.v+other.u) : null;
+    } else if(gbs.length>=2 && RAM_VALUES.includes(gbs[0].v) && !STORAGE_VALUES.includes(gbs[0].v) && STORAGE_VALUES.includes(gbs[1].v)){
+      // "16GB 256GB" (MacBook/iPad): 1º GB = RAM, 2º = armazenamento
+      ram=gbs[0].v+'GB'; storage=gbs[1].v+gbs[1].u;
+    } else {
+      storage=gbs[0].v+gbs[0].u;
+    }
+  }
+  if(!storage){
+    const bare=t.match(/\b(32|64|128|256|512|1024)\b/);
+    if(bare) storage=bare[1]+'GB';
+  }
+  return {storage, ram};
 }
+function findStorage(text){ return parseSpecs(text).storage; }
+function findRam(text){ return parseSpecs(text).ram; }
 const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space black','jet black','light gold',
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
@@ -285,7 +323,7 @@ const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
-  'wi-fi','chip virtual','virtual','inch','polegada','polegadas'];
+  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha'];
 function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 function cleanName(text){
   let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
@@ -297,6 +335,11 @@ function cleanName(text){
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\b/g,' ');
   n=n.replace(/\d+\s*gb\s*ram/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\s*gb?\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*ram\b/g,' ');
+  n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
+  n=n.replace(/\bram\b/g,' ');
   n=n.replace(/1\s*tera|tera/g,' ');
   for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
@@ -307,6 +350,30 @@ function cleanName(text){
   n=n.replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
   for(let i=0;i<3;i++) n=n.replace(/\s+(ab|a|b|c)$/,'').trim();
   return n;
+}
+/* ---------- CANONICALIZAÇÃO: o mesmo aparelho escrito de jeitos diferentes vira UM só ----------
+   PM = Pro Max | AirPods 3G = AirPods 3 (o "g" é geração, não 4G) | iPad 11 Geração = iPad 11 A16 */
+function canonicalName(name, brand){
+  let n=' '+String(name||'').toLowerCase()+' ';
+  n=n.replace(/\bpromax\b/g,' pro max ');
+  n=n.replace(/\bpmx?\b/g,' pro max ');
+  n=n.replace(/\bp\s*max\b/g,' pro max ');
+  n=n.replace(/\bpro\s*max\b/g,' pro max ');
+  n=n.replace(/\biphone 1 (\d)\b/g,' iphone 1$1 ');
+  if(brand==='airpods'){
+    n=n.replace(/\bair\s*pods?\b/g,' airpods ');
+    n=n.replace(/\bairpods?\b/g,' airpods ');
+    n=n.replace(/(\d)\s*g\b/g,'$1 ');   // 3g/4g = 3ª/4ª geração
+    n=n.replace(/\blinha\b/g,' ');
+  }
+  if(brand==='ipad'){
+    if(/\bipad 11\b/.test(n)) return 'ipad 11 a16';
+    if(/\bipad 10\b/.test(n)) return 'ipad 10 a14';
+    if(/\bipad 9\b/.test(n)) return 'ipad 9 a13';
+    n=n.replace(/\bgera\w*\b/g,' ').replace(/\bgeracao\b/g,' ').replace(/\bgeneration\b/g,' ');
+  }
+  n=n.replace(/\bwatch(\d{1,2})\b/g,' watch $1 ');
+  return n.replace(/\s+/g,' ').trim();
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
 const WATCH_SIZE=/\b(40|41|42|44|45|46|49)\s?mm\b/;
@@ -323,12 +390,14 @@ function parseWatch(line){
   if(/ultra/.test(low)){ const u=low.match(/ultra\s*(\d)?/); serie='ultra'+(u&&u[1]?(' '+u[1]):''); }
   else if(/\bse\b/.test(low)){ const x=low.match(/\bse\b\s*(\d)?/); serie='se'+(x&&x[1]?(' '+x[1]):''); }
   else { const sx=low.match(/serie[s]?\s*s?(\d{1,2})/)||low.match(/(?:^|\s)s(\d{1,2})\b/); if(sx&&sx[1]) serie='series '+sx[1]; }
+  if(!serie && !mm) return null;   // "Apple Watch" sozinho, sem série/tamanho, não é um modelo (era o R$ 250 do print)
   const nm=('apple watch '+serie+(mm?(' '+mm+'mm'):'')).replace(/\s+/g,' ').trim();
-  return {brand:'apple watch', name:nm, storage:null};
+  return {brand:'apple watch', name:nm, storage:null, ram:null};
 }
 function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
+  if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(40|41|42|44|45|46|49)\b/.test(low)) return null; // relógio sem série/tamanho
   if(/mac\s?book/.test(low)) brand='macbook';                             // MacBook (aceita "mac book")
   else if(/air\s?pods?/.test(low)) brand='airpods';                       // AirPods (aceita "air pods")
   else if(/\bimac\b/.test(low)) brand='imac';
@@ -337,12 +406,17 @@ function parseModel(line){
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
        /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
   if(brand==null) return null;
-  const storage=findStorage(line);
+  let {storage, ram}=parseSpecs(line);
+  // MacBook / iMac / iPad: um único "16GB"/"24GB" é RAM, não armazenamento
+  if(!ram && storage && ['macbook','imac','ipad'].includes(brand)){
+    const sv=parseInt(storage,10);
+    if([8,12,16,24,32,36].includes(sv) && /GB$/i.test(storage)){ ram=storage; storage=null; }
+  }
   const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
-  const name=cleanName(nameSrc);
+  const name=canonicalName(cleanName(nameSrc), brand);
   if(!name) return null;
   if(name.split(' ').length>5) return null;
-  return {brand,name,storage};
+  return {brand,name,storage,ram};
 }
 /* ---------- CATEGORIAS (condição) ---------- */
 const COND_COLORS={Lacrado:'#2563eb',Seminovo:'#d97706',CPO:'#9333ea','As-is':'#64748b','Réplica':'#e11d48'};
@@ -381,7 +455,7 @@ function detectStore(line){
 function normKey(rec){
   let n=rec.name.replace(/\b(semi ?novos?|seminovo|novo|global|indiano|us|usa)\b/g,' ')
     .replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  return n+' | '+(rec.storage||'?')+' | '+rec.cond;
+  return n+' | '+(rec.storage||'?')+' | '+(rec.ram||'?')+' | '+rec.cond;
 }
 const WA_LINK_RE=/(?:https?:\/\/)?(?:chat\.whatsapp\.com\/[A-Za-z0-9]+|wa\.me\/\d+)/i;
 const PREFIX_RE=/^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+?):\s?(.*)$/;
@@ -405,6 +479,7 @@ function soContinuacao(line){
   t=t.replace(/(?:r\$|💸|💵|💰|💲|\$)\s*[:：]?\s*\*?\s*[\d.,]+/g,' ');   // preços
   t=t.replace(/\b\d{1,2}\s*\/\s*\d{1,4}\b/g,' ');                       // 12/256, 6/128 (ram/armazenamento)
   t=t.replace(/\b\d+[.,]?\d*\s*(gb|tb|gigas?|mah|w)\b/g,' ');           // capacidades/bateria
+  t=t.replace(/\b\d{1,2}\s*ram\b/g,' ').replace(/\bram\b/g,' ');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
   t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*/g,' ');
   for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');       // cores (mesmo grudadas)
@@ -430,6 +505,10 @@ function parse(text){
     else if(store && !contacts[store] && /whats|contato|pedido|vendas|atendimento|\btel\b/i.test(line)){
       const ph=line.match(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}/);
       if(ph) contacts[store]=ph[0]; }
+    // "Lacrado" sozinho logo após um modelo é a condição DELE, não uma nova seção
+    if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim())){
+      const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
+    }
     const sc=isSectionCond(line); if(sc){ section=sc; header=null; headerCond=null; headerPrice=null; continue; }
     if(isDivider(line)){ section=null; header=null; headerCond=null; headerPrice=null; }
     const prices=extractPrices(line);
@@ -451,6 +530,7 @@ function parse(text){
       header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault(); headerPrice=null;
     } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || brandDefault();
+      headerPrice=prices[0]; headerCond=cond;   // preço do cabeçalho: as linhas só de cor herdam ele
       for(const p of prices) records.push({...header,price:p,store,cond,color:col,raw:line.trim()});
     } else if(!prices.length && col && header && headerPrice!=null){
       // linha só de cor que herda o preço do modelo (ex.: HM: "🔵GLACIER" sob "IPHONE 18 ... 💰8.640")
@@ -464,7 +544,7 @@ function parse(text){
 }
 
 /* ---------- ESTADO / UI ---------- */
-let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas';
+let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas'; let RAMF='Todas'; let VARF='Todas'; let BRANDMENU_OPEN=false;
 let DETECTED_CONTACTS={}; let CARD_IDX={};
 let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
 const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
@@ -494,17 +574,18 @@ function run(keepView){
     let off=rs;
     if(rs.length>=5){ const s=rs.map(r=>r.price).slice().sort((a,b)=>a-b); const med=s[Math.floor(s.length/2)];
       const f=rs.filter(r=>r.price>=med*0.35); if(f.length>=2) off=f; }
-    GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,
+    GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,ram:off[0].ram,
       cond:off[0].cond,offers:off,min:off[0].price});
   }
   const stores=new Set(recs.map(r=>r.store).filter(Boolean));
   document.getElementById('stats').innerHTML=
     stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
   updateHdrLive();
-  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; }
+  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; BRANDMENU_OPEN=false; }
   else { if(!GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
-         if(BRANDF!=='Todas' && !GROUPS.some(g=>g.brand===BRANDF)) BRANDF='Todas'; }
-  buildCats(); buildBrands(); buildFilterPanel(); updateFilterBtn();
+         if(BRANDF!=='Todas' && !GROUPS.some(g=>g.brand===BRANDF)) BRANDF='Todas';
+         if(RAMF!=='Todas' && !GROUPS.some(g=>g.ram===RAMF)) RAMF='Todas'; }
+  buildCats(); buildBrands(); buildFilterPanel(); buildVariantBar(); updateFilterBtn();
   document.getElementById('inputArea').classList.add('hide');
   document.getElementById('results').classList.remove('hide');
   render();
@@ -528,24 +609,77 @@ function buildCats(){
   }
   document.getElementById('cats').innerHTML=html;
 }
-function setCat(c){ CAT=c; buildCats(); render(); }
+function setCat(c){ CAT=c; buildCats(); buildVariantBar(); render(); }
 function buildBrands(){
   const el=document.getElementById('brands'); if(!el) return;
   const counts={}; for(const g of GROUPS) counts[g.brand]=(counts[g.brand]||0)+1;
   const brands=Object.keys(counts).sort((a,b)=>{let ia=BRAND_ORDER.indexOf(a),ib=BRAND_ORDER.indexOf(b);
     if(ia<0)ia=99; if(ib<0)ib=99; return ia-ib || counts[b]-counts[a];});
+  const label=document.getElementById('brandMenuLabel');
+  if(label) label.textContent = BRANDF==='Todas' ? 'Todas' : (BRAND_LABEL[BRANDF]||titleCase(BRANDF));
+  const btn=document.getElementById('brandMenuBtn');
+  if(btn) btn.classList.toggle('on', BRANDF!=='Todas');
   if(!brands.length){ el.innerHTML=''; return; }
   let html=`<button class="catbtn sm ${BRANDF==='Todas'?'on':''}" onclick="setBrandF('Todas')">Todas as marcas</button>`;
   for(const b of brands) html+=`<button class="catbtn sm ${BRANDF===b?'on':''}" onclick="setBrandF('${b.replace(/'/g,"\\'")}')">${BRAND_LABEL[b]||titleCase(b)} <b>${counts[b]}</b></button>`;
   el.innerHTML=html;
+  el.classList.toggle('hide', !BRANDMENU_OPEN);   // submenu fechado por padrão; só abre no clique em Marcas
 }
-function setBrandF(b){ BRANDF=b; buildBrands(); buildFilterPanel(); updateFilterBtn(); render(); }
+function toggleBrandMenu(){ BRANDMENU_OPEN=!BRANDMENU_OPEN; buildBrands(); }
+function setBrandF(b){ BRANDF=b; BRANDMENU_OPEN=false; buildBrands(); buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
+/* ---------- SUBMENU DE VARIANTES DO IPHONE ----------
+   Buscar "iphone 17" mostra: Todos | 17 | 17 Pro | 17 Pro Max (só as variantes que existem).
+   Vale para qualquer iPhone lacrado/seminovo — a variante vem do nome, não da condição. */
+function iphoneVariant(name){
+  const n=' '+String(name||'').toLowerCase()+' ';
+  const m=n.match(/\biphone\s+(1[1-8])(e)?\b/); if(!m) return null;
+  if(m[2]) return 'E';
+  if(/pro max/.test(n)) return 'Pro Max';
+  if(/\bpro\b/.test(n)) return 'Pro';
+  if(/\bplus\b/.test(n)) return 'Plus';
+  if(/\bmini\b/.test(n)) return 'Mini';
+  if(/\bair\b/.test(n)) return 'Air';
+  return 'Base';
+}
+function iphoneBaseFromQuery(q){
+  const m=String(q||'').toLowerCase().match(/\biphone\s*(1[1-8])\b/) || String(q||'').toLowerCase().match(/^\s*(1[1-8])\b/);
+  return m ? m[1] : null;
+}
+function buildVariantBar(){
+  const el=document.getElementById('variantBar'); if(!el) return;
+  const q=(document.getElementById('q').value||'').toLowerCase().trim();
+  const base=iphoneBaseFromQuery(q);
+  if(!base){ el.innerHTML=''; el.classList.add('hide'); return; }
+  const variants=new Set();
+  for(const g of GROUPS){
+    if((CAT!=='Todas'&&g.cond!==CAT)||(BRANDF!=='Todas'&&g.brand!==BRANDF)) continue;
+    if(g.brand!=='iphone') continue;
+    const gm=g.name.match(/\biphone\s+(1[1-8])(e)?\b/);
+    if(!gm || gm[1]!==base) continue;
+    variants.add(iphoneVariant(g.name));
+  }
+  if(variants.size<2){ el.innerHTML=''; el.classList.add('hide'); return; }
+  if(VARF==='Todas'){   // busca já dizendo a variante ("17 pro max") pré-seleciona
+    if(/pro max/.test(q)) VARF='Pro Max';
+    else if(/\bpro\b/.test(q)) VARF='Pro';
+    else if(/\bplus\b/.test(q)) VARF='Plus';
+    else if(/\bmini\b/.test(q)) VARF='Mini';
+    else if(/\bair\b/.test(q)) VARF='Air';
+  }
+  const order=['Base','Air','Plus','Mini','Pro','Pro Max','E'];
+  const vs=[...variants].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  let h=`<span class="fil-label">iPhone ${base}</span><button class="catbtn sm ${VARF==='Todas'?'on':''}" onclick="setVariant('Todas')">Todos</button>`;
+  for(const v of vs){ const lab=v==='Base'?base:(base+' '+v); h+=`<button class="catbtn sm ${VARF===v?'on':''}" onclick="setVariant('${v}')">${lab}</button>`; }
+  el.innerHTML=h; el.classList.remove('hide');
+}
+function setVariant(v){ VARF=v; buildVariantBar(); render(); }
 function storGB(s){ if(!s||s==='?') return 1e9; const m=s.match(/(\d+)(TB|GB)/i); if(!m) return 1e9; return (+m[1])*(/tb/i.test(m[2])?1024:1); }
 // aparelhos que batem com a busca + categoria atuais (base pras variações do filtro)
 function currentMatches(){
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
   return GROUPS.filter(g=> (CAT==='Todas'||g.cond===CAT) && (BRANDF==='Todas'||g.brand===BRANDF) &&
-    (!q || (g.name+' '+(g.storage||'')).toLowerCase().includes(q)));
+    (VARF==='Todas'||iphoneVariant(g.name)===VARF) &&
+    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')).toLowerCase().includes(q)));
 }
 function buildFilterPanel(){
   const el=document.getElementById('filterPanel'); if(!el) return;
@@ -561,40 +695,52 @@ function buildFilterPanel(){
     for(const s of stors) h+=`<button class="catbtn sm ${STOR===s?'on':''}" onclick="setStor('${s}')">${s}</button>`;
     h+=`</div>`;
   }
+  const rc={}; for(const g of base){ const s=g.ram||'?'; if(s!=='?') rc[s]=(rc[s]||0)+1; }
+  const rams=Object.keys(rc).sort((a,b)=>parseInt(a)-parseInt(b));
+  if(rams.length>1){
+    h+=`<div class="frow"><span class="fil-label">RAM</span>`+
+       `<button class="catbtn sm ${RAMF==='Todas'?'on':''}" onclick="setRam('Todas')">Todas</button>`;
+    for(const s of rams) h+=`<button class="catbtn sm ${RAMF===s?'on':''}" onclick="setRam('${s}')">${s}</button>`;
+    h+=`</div>`;
+  }
   if(cols.length){
     h+=`<div class="frow"><span class="fil-label">Cor</span>`+
        `<button class="catbtn sm ${COL==='Todas'?'on':''}" onclick="setCol('Todas')">Todas</button>`;
     for(const c of cols) h+=`<button class="catbtn sm ${COL===c?'on':''}" onclick="setCol('${c}')">${c}</button>`;
     h+=`</div>`;
   }
-  if((STOR!=='Todas')||(COL!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
+  if((STOR!=='Todas')||(COL!=='Todas')||(RAMF!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
   el.innerHTML = h || '<div class="fil-empty">Sem variações pra filtrar.</div>';
 }
 function setStor(s){ STOR=s; buildFilterPanel(); updateFilterBtn(); render(); }
+function setRam(s){ RAMF=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function setCol(c){ COL=c; buildFilterPanel(); updateFilterBtn(); render(); }
-function clearFilters(){ STOR='Todas'; COL='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
+function clearFilters(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
 function toggleFilters(){ const el=document.getElementById('filterPanel'); el.classList.toggle('hide'); buildFilterPanel(); updateFilterBtn(); }
 function updateFilterBtn(){
   const b=document.getElementById('filterBtn'); if(!b) return;
-  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0);
+  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0)+(RAMF!=='Todas'?1:0);
   const open=!document.getElementById('filterPanel').classList.contains('hide');
   b.classList.toggle('on', n>0||open);
   b.textContent = n? ('⚙ Filtros · '+n) : '⚙ Filtros';
 }
-function onSearch(){ STOR='Todas'; COL='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
+function onSearch(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARF='Todas'; buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
 function setSort(s){ SORT=s;
   document.getElementById('sB').classList.toggle('on',s==='brand');
   document.getElementById('sP').classList.toggle('on',s==='price'); render(); }
 
 function render(){
+  buildVariantBar();
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
-  const expand = !!q || STOR!=='Todas' || COL!=='Todas';
+  const expand = !!q || STOR!=='Todas' || COL!=='Todas' || RAMF!=='Todas' || VARF!=='Todas';
   let items=GROUPS.filter(g=>
     (CAT==='Todas'||g.cond===CAT) &&
     (BRANDF==='Todas'||g.brand===BRANDF) &&
     (STOR==='Todas'||g.storage===STOR) &&
+    (RAMF==='Todas'||g.ram===RAMF) &&
+    (VARF==='Todas'||iphoneVariant(g.name)===VARF) &&
     (COL==='Todas'||g.offers.some(o=>o.color===COL)) &&
-    (!q || (g.name+' '+(g.storage||'')).toLowerCase().includes(q)));
+    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')).toLowerCase().includes(q)));
   items=items.map(g=>{
     const ov=(COL==='Todas')?g.offers:g.offers.filter(o=>o.color===COL);
     return {...g, offers:ov, min: ov.length?ov[0].price:g.min};
@@ -649,8 +795,8 @@ function card(g,expand){
     ${hasC?'💬 Falar com '+(bStore?escapeHtml(bStore):'a loja'):'➕ Adicionar contato da loja'}</button>`;
   return `<div class="card" style="--c:${cc}">
     <div class="top" onclick="toggle('${id}')">
-      <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}</small></span>
-        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}
+      <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}${g.ram? ' \u00b7 '+g.ram+' RAM':''}</small></span>
+        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}${g.ram?`<span class="chip">${g.ram} RAM</span>`:''}
         ${(n>1&&!expand)?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
       <div class="price">${brl(g.min)}</div>
     </div>
@@ -681,7 +827,7 @@ function normalizeContact(v){ v=(v||'').trim(); if(!v) return null;
   // internacional já com DDI (ex.: +961 Líbano, +971, +1). 8–13 dígitos; 14+ é LID/ inválido
   if(d.length>=8 && d.length<=13) return {type:'phone',num:d};
   return null; }
-function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
+function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
 function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];
   const nc=normalizeContact(getContact(o.store));
@@ -733,7 +879,7 @@ function copySummary(){
     let cur=null;
     for(const g of sub){
       if(g.brand!==cur){ cur=g.brand; t+=`\n*${(BRAND_LABEL[cur]||titleCase(cur)).toUpperCase()}*\n`; }
-      t+=`• ${titleCase(g.name)} ${g.storage||''} — ${brl(g.min)}\n`;
+      t+=`• ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''} — ${brl(g.min)}\n`;
     }
   }
   navigator.clipboard.writeText(t).then(()=>flash('Resumo copiado!')).catch(()=>{
@@ -741,10 +887,10 @@ function copySummary(){
     document.execCommand('copy'); ta.remove(); flash('Resumo copiado!'); });
 }
 async function downloadCSV(){
-  let rows=[['categoria','marca','modelo','armazenamento','menor_preco','ofertas','lojas']];
+  let rows=[['categoria','marca','modelo','armazenamento','ram','menor_preco','ofertas','lojas']];
   for(const g of GROUPS){
     const stores=[...new Set(g.offers.map(o=>o.store).filter(Boolean))].join(' / ');
-    rows.push([g.cond,BRAND_LABEL[g.brand]||g.brand,titleCase(g.name),g.storage||'',
+    rows.push([g.cond,BRAND_LABEL[g.brand]||g.brand,titleCase(g.name),g.storage||'',g.ram||'',
       g.min.toFixed(2).replace('.',','),g.offers.length,stores]);
   }
   const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');

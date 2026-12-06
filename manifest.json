@@ -4,8 +4,8 @@
   "description": "Painel interno",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#141924",
-  "theme_color": "#b8860b",
+  "background_color": "#f0f2f5",
+  "theme_color": "#075e54",
   "icons": [
     {
       "src": "icon-192.png",

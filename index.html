@@ -88,6 +88,7 @@
   .catbtn .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
   .fpanel{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin:0 0 12px;box-shadow:var(--shadow)}
   .frow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:5px 0}
+  .frow.fsub{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:6px}
   .fil-label{font-size:11px;color:var(--muted2);font-weight:700;margin-right:4px;min-width:66px}
   .fil-empty{color:var(--muted);font-size:12.5px;padding:3px 2px}
   .flimpar{background:transparent;border:0;color:var(--accent2);font-size:12.5px;padding:4px 2px;cursor:pointer}
@@ -134,6 +135,7 @@
   .meta{color:var(--muted);font-size:12px;margin-top:7px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
   .meta>span[style*="font-size:11px"]{color:var(--muted2)}
   .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--muted)}
+  .cdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.35);vertical-align:-1px;margin-right:5px}
   .chip.cond{font-weight:600}
   .offers{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:none}
   .offers.open{display:block}
@@ -234,10 +236,7 @@
     <div class="controls">
       <input id="q" placeholder="Buscar aparelho… (ex: 13 pro max, redmi, poco)" oninput="onSearch()">
       <button id="filterBtn" class="ghost" onclick="toggleFilters()">⚙ Filtros</button>
-      <div class="seg">
-        <button id="sB" class="on" onclick="setSort('brand')">Por marca</button>
-        <button id="sP" onclick="setSort('price')">Menor preço</button>
-      </div>
+
     </div>
     <div id="variantBar" class="cats variantbar hide"></div>
     <div id="filterPanel" class="fpanel hide"></div>
@@ -308,7 +307,7 @@ const PRICE_PATS = [
   /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$|💸|💵|💲|💰)(?!\s*[:：]?\s*\d)/gu,   // número ANTES de R$/$/emoji (ex.: 850,00💸)
   /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu,
   // número PURO de 4–5 dígitos (ex.: Pro Phone escreve só "15300"); evita capacidade/bateria/fração
-  /(?<![\d.,\/])(\d{4,5})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/giu
+  /(?<![\d.,\/A-Za-z])(\d{4,5})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/giu
 ];
 function parsePrice(raw){
   let s=String(raw).replace(/[^\d.,]/g,'').replace(/[.,]+$/,'');
@@ -381,19 +380,29 @@ function parseSpecs(text){
   }
   return {storage, ram};
 }
+function parseSize(text){
+  const t=String(text).toLowerCase();
+  const m=t.match(/(\d+(?:[.,]\d+)?)\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?)(?![0-9a-z])/);
+  if(m) return m[1].replace(',','.')+'"';
+  if(/ipad/.test(t)){
+    const w=t.match(/wi[-\s]?fi(?:\s*\+\s*cellular)?\s+(11|13)\s*$/);
+    if(w) return w[1]+'"';
+  }
+  return null;
+}
 function findStorage(text){ return parseSpecs(text).storage; }
 function findRam(text){ return parseSpecs(text).ram; }
 const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space black','jet black','light gold',
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
-  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha'];
+  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha','apple','com','sem','numerico','numérico','touch id','para','caixa aberta','e'];
 /* ---------- VARIANTES (HN / E-Sim / LL/A / J/P): são uma categoria, não um modelo ----------
    "iPhone 16 HN", "iPhone 16 E Sim Chip" e "iPhone 16" são o MESMO aparelho:
    a variante sai do nome, vira o campo `variant` da oferta e os grupos se fundem.
@@ -415,6 +424,9 @@ function cleanName(text){
   t=t.replace(/%\s*\d{2,3}\b/g,' ');
   t=t.replace(/\b\d{2,3}\s*\/\s*\d{2,3}\s*%?/g,' ');
   let n=clean(t).toLowerCase();
+  n=n.replace(/\b\d+\s*cpu\b/g,' ').replace(/\bcpu\b/g,' ');
+  const _sz=parseSize(text);
+  if(_sz) n=n.replace(new RegExp('\\b'+esc(_sz.replace('"',''))+'\\b'),' ');
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\b/g,' ');
   n=n.replace(/\d+\s*gb\s*ram/g,' ');
@@ -424,13 +436,13 @@ function cleanName(text){
   n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
   n=n.replace(/\bram\b/g,' ');
   n=n.replace(/1\s*tera|tera/g,' ');
-  for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   // variantes: HN / E-Sim / LL/A / J/P e "ativado" (condição, não nome)
   n=n.replace(/\bhn\b/g,' ');
   n=n.replace(/\be[-\s]?sim(\s+chip)?\b/g,' ');
   n=n.replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
   n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
   n=n.replace(/\bativad[oa]\b/g,' ');
+  for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
   n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
   n=n.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,' ');   // "256g" = memória, fora do nome
@@ -465,29 +477,35 @@ function canonicalName(name, brand){
   return n.replace(/\s+/g,' ').trim();
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
-const WATCH_SIZE=/\b(40|41|42|44|45|46|49)\s?mm\b/;
+const WATCH_SIZE=/\b(38|40|41|42|43|44|45|46|49)\s?mm\b/;
 // Apple Watch nos vários formatos: "SERIE ULTRA 3 49MM", "SERIE S12 42MM", "SE 3 — 44mm", "Apple SE 3° 40mm", "APPLE WATCH S11 42"
 function parseWatch(line){
   const low=line.toLowerCase();
-  const hasSize = WATCH_SIZE.test(low) || /\b(40|41|42|44|45|46|49)\b/.test(low);
+  const hasSize = WATCH_SIZE.test(low) || /\b(38|40|41|42|43|44|45|46|49)\b/.test(low);
   const isWatch = /apple\s?watch|\bwatch\b/.test(low)
     || (/\bserie[s]?\b/.test(low) && hasSize)
     || (hasSize && /\bse\b|ultra|gps|pulseira|celular|milan|nike|hermes/.test(low));
   if(!isWatch) return null;
-  const mm=(low.match(WATCH_SIZE)||low.match(/\b(40|41|42|44|45|46|49)\b/)||[])[1];
+  const mm=(low.match(WATCH_SIZE)||low.match(/\b(38|40|41|42|43|44|45|46|49)\b/)||[])[1];
   let serie='';
   if(/ultra/.test(low)){ const u=low.match(/ultra\s*(\d)?/); serie='ultra'+(u&&u[1]?(' '+u[1]):''); }
-  else if(/\bse\b/.test(low)){ const x=low.match(/\bse\b\s*(\d)?/); serie='se'+(x&&x[1]?(' '+x[1]):''); }
+  else if(/\bse\s*\d?/.test(low)){ const x=low.match(/\bse\s*(\d)?/); serie='se'+(x&&x[1]?(' '+x[1]):''); }
   else { const sx=low.match(/serie[s]?\s*s?(\d{1,2})/)||low.match(/(?:^|\s)s(\d{1,2})\b/); if(sx&&sx[1]) serie='series '+sx[1]; }
   if(!serie && !mm) return null;   // "Apple Watch" sozinho, sem série/tamanho, não é um modelo (era o R$ 250 do print)
   const nm=('apple watch '+serie+(mm?(' '+mm+'mm'):'')).replace(/\s+/g,' ').trim();
-  return {brand:'apple watch', name:nm, storage:null, ram:null};
+  return {brand:'apple watch', name:nm, storage:null, ram:null, size:null, wsize:mm?mm+'mm':null};
 }
 function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
-  if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(40|41|42|44|45|46|49)\b/.test(low)) return null; // relógio sem série/tamanho
+  if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(38|40|41|42|43|44|45|46|49)\b/.test(low)) return null; // relógio sem série/tamanho
   if(/mac\s?book/.test(low)) brand='macbook';                             // MacBook (aceita "mac book")
+  else if(/mac\s*studio/.test(low)) brand='mac studio';
+  else if(/mac\s*mini/.test(low)) brand='mac mini';
+  else if(/\bpencil\b/.test(low)) brand='pencil';
+  else if(/teclado|keyboard/.test(low)) brand='teclado';
+  else if(/trackpad/.test(low)) brand='trackpad';
+  else if(/magic\s*mouse|\bmouse\b/.test(low)) brand='mouse';
   else if(/air\s?pods?/.test(low)) brand='airpods';                       // AirPods (aceita "air pods")
   else if(/\bimac\b/.test(low)) brand='imac';
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
@@ -505,7 +523,8 @@ function parseModel(line){
   const name=canonicalName(cleanName(nameSrc), brand);
   if(!name) return null;
   if(name.split(' ').length>5) return null;
-  return {brand,name,storage,ram,variant:parseVariant(line)};
+  if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")
+  return {brand,name,storage,ram,size:parseSize(line),variant:parseVariant(line)};
 }
 /* ---------- CATEGORIAS (condição) ---------- */
 const COND_COLORS={Lacrado:'#2563eb',Seminovo:'#d97706',CPO:'#9333ea','As-is':'#64748b','Réplica':'#e11d48'};
@@ -514,7 +533,7 @@ function lineCond(line){
   const l=line.toLowerCase();
   if(/r[eé]plica/.test(l)) return 'Réplica';
   if(/\bcpo\b/.test(l)) return 'CPO';
-  if(/semi\s?novo|seminovo|\bswap\b|usado|vitrine|avarias|com mensagem/.test(l)) return 'Seminovo';
+  if(/semi\s?novo|seminovo|\bswap\b|usado|vitrine|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
   if(/n[aã]o\s+ativad/.test(l)) return 'Lacrado';
   if(/ativad[oa]/.test(l)) return 'Seminovo';
   if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
@@ -528,11 +547,13 @@ function isSectionCond(line){
   const l=line.toLowerCase();
   // linha que já traz capacidade/modelo é um APARELHO, não um cabeçalho de seção (ex.: "iPhone 16 256GB CPO")
   const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
-  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
-  if(/^\s*[^a-z0-9]*\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
+  if(/iphones\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
+  if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
   return null;
 }
+function sectionBrandOf(line){ const l=line.toLowerCase(); if(/macbooks?/.test(l)) return 'macbook'; if(/ipads?/.test(l)) return 'ipad'; if(/apple\s*watch|\bwatch\b/.test(l)) return 'watch'; if(/iphones?/.test(l)) return 'iphone'; return 'iphone'; }
 function isDivider(line){
+  if(/^[\s━─═\-_=·.]{3,}$/.test(line)) return true;   // linha só de traços (━━━), que toda loja usa como separador
   return /linha (redmi|poco|realme|hotwav|xiaomi)|tablets|smartwatch|🎧|fones|carregadores|acess[oó]rios|🔥\s*(realme|xiaomi|hotwav|oukitel|go mi|poco)\b|a series|c series|m series|x series|f series|\d+ series/i.test(line);
 }
 function brandDefault(){ return 'Lacrado'; }
@@ -546,7 +567,7 @@ function detectStore(line){
 function normKey(rec){
   let n=rec.name.replace(/\b(semi ?novos?|seminovo|novo|global|indiano|us|usa)\b/g,' ')
     .replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  return n+' | '+(rec.storage||'?')+' | '+(rec.ram||'?')+' | '+rec.cond;
+  return n+' | '+(rec.storage||'?')+' | '+(rec.ram||'?')+' | '+(rec.size||'?')+' | '+rec.cond;
 }
 const WA_LINK_RE=/(?:https?:\/\/)?(?:chat\.whatsapp\.com\/[A-Za-z0-9]+|wa\.me\/\d+)/i;
 const PREFIX_RE=/^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+?):\s?(.*)$/;
@@ -556,7 +577,7 @@ const COLOR_MAP=[
   [/teal|\bsage\b/,'Verde'],[/ultramarine/,'Azul'],[/indigo|\u00edndigo/,'Azul'],[/citrus|c\u00edtrus/,'Amarelo'],
   [/clacier/,'Glacial'],[/\bsky\b/,'Azul'],
   [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
-  [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordo'],[/glacial|glacier/,'Glacial'],
+  [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordô'],[/glacial|glacier/,'Glacial'],
   [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
   [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/silver|prata/,'Prata'],
   [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
@@ -569,13 +590,239 @@ const EMOJI_COLORS=[
   ['🔵','Azul'],['⚫','Preto'],['⚪','Branco'],['🟤','Marrom'],['🩵','Azul'],
   ['💙','Azul'],['💚','Verde'],['💜','Roxo'],['🧡','Laranja'],['💛','Amarelo'],
   ['❤️','Vermelho'],['♥️','Vermelho'],['🖤','Preto'],['🤍','Branco'],['🤎','Marrom'],
-  ['🩷','Rosa'],['🍷','Bordo'],['🩶','Grafite'],['⬛','Preto'],['⬜','Branco'],
+  ['🩷','Rosa'],['🍷','Bordô'],['🩶','Grafite'],['⬛','Preto'],['⬜','Branco'],
   ['🟥','Vermelho'],['🟧','Laranja'],['🟨','Amarelo'],['🟩','Verde'],['🟦','Azul'],
   ['🟪','Roxo'],['🟫','Marrom']
 ];
-function detectColor(line){ const l=line.toLowerCase();
-  for(const [re,name] of COLOR_MAP){ if(re.test(l)) return name; }   // a palavra manda; o emoji só vale quando não há palavra
-  for(const [em,name] of EMOJI_COLORS){ if(line.includes(em)) return name; }
+/* ---------- CORES OFICIAIS POR MODELO (Apple Brasil) ----------
+   iPhone 15: Preto, Azul, Verde, Amarelo, Rosa
+   iPhone 15 Pro: Titânio Preto/Branco/Azul/Natural
+   iPhone 16: Preto, Branco, Rosa, Verde-acinzentado (Teal), Ultramarino
+   iPhone 16 Pro: Titânio Preto/Branco/Natural/Deserto
+   iPhone 16e: Preto, Branco | iPhone 17e: Branco, Preto, Rosa-pálido
+   iPhone 17: Preto, Branco, Azul-névoa, Sálvia, Lavanda
+   iPhone 17 Air: Preto Espacial, Branco-nuvem, Dourado-claro, Azul-céu
+   iPhone 17 Pro: Prateado, Laranja-cósmico, Azul-intenso
+   iPhone 18 Pro: Preto, Prateado, Glacial, Bordô
+   iPhone Duo: Branco-estrela, Céu Noturno
+   iPad (A16): Prateado, Azul, Rosa, Amarelo | iPad Air: Cinza-espacial, Azul, Roxo, Estelar
+   MacBook Air M4/M5: Azul-céu, Prateado, Estelar, Meia-noite | MacBook Pro: Prateado, Preto-espacial
+   AirPods 4/Pro 3: Branco | AirPods Max: Meia-noite, Estelar, Azul, Roxo, Laranja */
+function officialColor(line, modelName){
+  const l=String(line||'').toLowerCase();
+  const m=' '+(modelName||'').toLowerCase()+' ';
+  const has=(...res)=>res.some(re=>re.test(l));
+  // iPhone Duo (dobrável): só 2 cores, e "Night Sky" é nome oficial — não vira Preto
+  if(/\bduo\b/.test(m)){
+    if(has(/night\s*sky|nigh\s*sky|nighty\s*sky|sky\s*night|\bc\u00e9u\s*noturno\b|\bpreto\b|\bblack\b|\bazul\b|\bblue\b/)) return 'Céu Noturno';
+    if(has(/star\s*white|branco[\s-]*estrela|\bbranco\b|\bwhite\b|silver|prata/)) return 'Branco-estrela';
+    return null;
+  }
+  // iPhone 18 Pro / Pro Max
+  if(/iphone 18 pro/.test(m)){
+    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|vinho|cherry/)) return 'Bordô';
+    if(has(/glacier|glacial|clacier/)) return 'Glacial';
+    if(has(/silver|prata|prateado/)) return 'Prateado';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    if(has(/\bazul\b|\bblue\b/)) return 'Glacial';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // iPhone 17 Pro / Pro Max
+  if(/iphone 17 pro/.test(m)){
+    if(has(/cosmic\s*orange|c\u00f3smico|\blaranja\b/)) return 'Laranja-cósmico';
+    if(has(/deep\s*blue|azul[\s-]*intenso|azul[\s-]*profundo|\bazul\b|\bblue\b/)) return 'Azul-intenso';
+    if(has(/silver|prata|prateado/)) return 'Prateado';
+    if(has(/\blaranja\b|orange/)) return 'Laranja-cósmico';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // iPhone 17 Air
+  if(/iphone 17 air/.test(m)){
+    if(has(/space\s*black|preto[\s-]*espacial/)) return 'Preto Espacial';
+    if(has(/cloud\s*white|branco[\s-]*nuvem/)) return 'Branco-nuvem';
+    if(has(/light\s*gold|dourado[\s-]*claro/)) return 'Dourado-claro';
+    if(has(/sky\s*blue|azul[\s-]*c\u00e9u|\bazul\b|\bblue\b/)) return 'Azul-céu';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto Espacial';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco-nuvem';
+    if(has(/amarelo|yellow|dourado/)) return 'Dourado-claro';
+    return null;
+  }
+  // iPhone 17 / 17e
+  if(/iphone 17e/.test(m)){
+    if(has(/rosa[\s-]*p\u00e1lido|pale\s*pink/)) return 'Rosa-pálido';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  if(/iphone 17\b/.test(m)){
+    if(has(/lavender|lavanda|lil\u00e1s/)) return 'Lavanda';
+    if(has(/\bsage\b|s\u00e1lvia/)) return 'Sálvia';
+    if(has(/mist\s*blue|azul[\s-]*n\u00e9voa|\bazul\b|\bblue\b/)) return 'Azul-névoa';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Sálvia';
+    if(has(/\broxo\b|roxa|purple/)) return 'Lavanda';
+    return null;
+  }
+  // iPhone 16 Pro / Pro Max
+  if(/iphone 16 pro/.test(m)){
+    if(has(/desert|deserto/)) return 'Titânio Deserto';
+    if(has(/natural/)) return 'Titânio Natural';
+    if(has(/\bbranco\b|\bwhite\b|silver|prata/)) return 'Titânio Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Titânio Preto';
+    return null;
+  }
+  // iPhone 16 / 16 Plus / 16e
+  if(/iphone 16/.test(m)){
+    if(has(/\bteal\b|verde[\s-]*acinzentado|azul[\s-]*petr\u00f3leo|\bverde\b|\bgreen\b/)) return 'Verde-acinzentado';
+    if(has(/ultramarine|ultramarino|\bazul\b|\bblue\b/)) return 'Ultramarino';
+    if(has(/\brosa\b|\brose\b|\bpink\b/)) return 'Rosa';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  // iPhone 15 Pro / Pro Max
+  if(/iphone 15 pro/.test(m)){
+    if(has(/\bazul\b|\bblue\b/)) return 'Titânio Azul';
+    if(has(/natural/)) return 'Titânio Natural';
+    if(has(/\bbranco\b|\bwhite\b|silver|prata/)) return 'Titânio Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Titânio Preto';
+    return null;
+  }
+  // iPhone 15 / 15 Plus
+  if(/iphone 15/.test(m)){
+    if(has(/\brosa\b|\brose\b|\bpink\b/)) return 'Rosa';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Verde';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  // iPad Air / iPad Pro / iPad (A16)
+  if(/ipad air/.test(m)){
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Estelar';
+    if(has(/cinza[\s-]*espacial|space\s*gr[ae]y|grafite/)) return 'Cinza-espacial';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    return null;
+  }
+  if(/ipad pro/.test(m)){
+    if(has(/preto[\s-]*espacial|space\s*black/)) return 'Preto-espacial';
+    if(has(/prateado|silver|prata/)) return 'Prateado';
+    return null;
+  }
+  if(/ipad/.test(m)){
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\brosa\b|\bpink\b/)) return 'Rosa';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    return null;
+  }
+  // MacBook Air / Pro / Neo
+  if(/macbook neo/.test(m)){
+    if(has(/citrus|c\u00edtrus/)) return 'Cítrus';
+    if(has(/\bblush\b/)) return 'Blush';
+    if(has(/indigo|\u00edndigo/)) return 'Índigo';
+    if(has(/silver|prata/)) return 'Prateado';
+    return null;
+  }
+  if(/macbook air/.test(m)){
+    if(has(/sky\s*blue|azul[\s-]*c\u00e9u/)) return 'Azul-céu';
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    return null;
+  }
+  if(/macbook pro/.test(m)){
+    if(has(/preto[\s-]*espacial|space\s*black|cinza[\s-]*espacial/)) return 'Preto-espacial';
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // Apple Watch: Dark Bronze, Rose Gold, Light Gold, Jet Black, Space Gray
+  if(/apple watch/.test(m)){
+    if(has(/dark\s*bronze|bronze[\s-]*escuro/)) return 'Bronze-escuro';
+    if(has(/rose\s*gold|ouro[\s-]*rosa/)) return 'Ouro-rosa';
+    if(has(/light\s*gold|dourado[\s-]*claro/)) return 'Dourado-claro';
+    if(has(/jet\s*black/)) return 'Preto';
+    if(has(/space\s*gr[ae]y|cinza[\s-]*espacial/)) return 'Cinza-espacial';
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    return null;
+  }
+  // iMac M4: Prateado, Azul, Roxo, Rosa, Laranja, Amarelo, Verde
+  if(/\bimac\b/.test(m)){
+    if(has(/prateado|silver|prata/)) return 'Prateado';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/\brosa\b|\bpink\b/)) return 'Rosa';
+    if(has(/\blaranja\b|orange/)) return 'Laranja';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Verde';
+    return null;
+  }
+  // Mac Studio: só Prateado
+  if(/mac\s*studio/.test(m)){
+    if(has(/silver|prata|prateado|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // AirPods Max (os outros AirPods só existem em Branco)
+  if(/airpods max/.test(m)){
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    if(has(/\bblack\b|\bpreto\b/)) return 'Meia-noite';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/\blaranja\b|orange/)) return 'Laranja';
+    return null;
+  }
+  return null;
+}
+const COLOR_HEX={'Preto':'#151515','Preto-espacial':'#2b2b2e','Preto Espacial':'#2b2b2e','Branco':'#ffffff','Branco-estrela':'#f4f4f2','Branco-nuvem':'#f2f0eb','Prata':'#c8c8c8','Prateado':'#c9c9c9','Azul':'#2f6fed','Azul-céu':'#7ec8f7','Azul-intenso':'#1d4ed8','Azul-névoa':'#a8c8e8','Ultramarino':'#3b4fd8','Verde':'#22a355','Verde-acinzentado':'#7e9a8d','Rosa':'#f2a0b8','Rosa-pálido':'#f6cdd8','Amarelo':'#f5c518','Laranja':'#f5820b','Laranja-cósmico':'#e8590c','Roxo':'#8b5cf6','Vermelho':'#e5484d','Vinho':'#7b2d3b','Bordô':'#7c2231','Bordo':'#7c2231','Dourado':'#d8b25c','Dourado-claro':'#e8cf9a','Ouro-rosa':'#e5b8a4','Bronze':'#a67c52','Bronze-escuro':'#7a5a38','Titânio Preto':'#2e2e30','Titânio Branco':'#e9e9e7','Titânio Azul':'#5b7a99','Titânio Natural':'#b5ad9f','Titânio-deserto':'#c8a97e','Glacial':'#d7e8f2','Céu Noturno':'#101828','Cinza-espacial':'#55595f','Grafite':'#3a3f44','Estelar':'#e3ddd2','Meia-noite':'#1f2937','Sálvia':'#a8b89a','Lavanda':'#c9b8e8','Cítrus':'#e8d44d','Blush':'#f2b8c6','Índigo':'#3f51b5','Marrom':'#7b4b2a','Cinza':'#9aa0a6','Bege':'#e3d5b8','Natural':'#cfc8b8','Deserto':'#c8a97e'};
+function colorHex(c){ if(!c) return null; if(COLOR_HEX[c]) return COLOR_HEX[c];
+  const l=String(c).toLowerCase();
+  if(l.includes('preto')) return '#151515'; if(l.includes('branco')) return '#ffffff';
+  if(l.includes('azul')) return '#2f6fed'; if(l.includes('verde')) return '#22a355';
+  if(l.includes('rosa')) return '#f2a0b8'; if(l.includes('amarelo')) return '#f5c518';
+  if(l.includes('laranja')) return '#f5820b'; if(l.includes('roxo')||l.includes('lilás')||l.includes('lavanda')) return '#8b5cf6';
+  if(l.includes('vermelho')||l.includes('vinho')||l.includes('bord')) return '#b03040';
+  if(l.includes('dourado')||l.includes('gold')||l.includes('ouro')) return '#d8b25c';
+  if(l.includes('prata')||l.includes('prateado')||l.includes('silver')) return '#c9c9c9';
+  if(l.includes('cinza')||l.includes('grafite')||l.includes('titânio')) return '#6b7280';
+  return '#9aa0a6'; }
+function colorDot(c){ const h=colorHex(c); return h?`<span class="cdot" style="background:${h}" title="${c}"></span>`:''; }
+function detectColors(line, modelName){
+  const out=[];
+  const push=(c)=>{ if(c && !out.includes(c)) out.push(c); };
+  // cada trecho separado por / | , ; ou " e " tem no máximo uma cor por palavra
+  // (ex.: "Titânio Natural / Preto / Azul" -> 3 cores; "⚪️⚫️🟣" -> 3 emojis)
+  const segs=String(line||'').split(/[\/|,;]+|\s+e\s+/);
+  for(const seg of segs){
+    const oficial=officialColor(seg, modelName);
+    if(oficial){ push(oficial); continue; }
+    const l=seg.toLowerCase();
+    let achou=false;
+    for(const [re,name] of COLOR_MAP){ if(re.test(l)){ const tr=officialColor(name, modelName); push(tr||name); achou=true; break; } }
+    if(achou) continue;
+    const ems=[];
+    for(const [em,name] of EMOJI_COLORS){ const i=seg.indexOf(em); if(i>=0) ems.push([i,name]); }
+    ems.sort((a,b)=>a[0]-b[0]);
+    for(const [,name] of ems){ const tr=officialColor(name, modelName); push(tr||name); }
+  }
+  return out;
+}
+function detectColor(line, modelName){ const l=line.toLowerCase();
+  const oficial=officialColor(line, modelName); if(oficial) return oficial;
+  let generica=null;
+  for(const [re,name] of COLOR_MAP){ if(re.test(l)){ generica=name; break; } }   // a palavra manda; o emoji só vale quando não há palavra
+  if(!generica) for(const [em,name] of EMOJI_COLORS){ if(line.includes(em)){ generica=name; break; } }
+  if(generica){
+    // a cor genérica também vira o nome oficial do modelo: 🧡 no 17 Pro = Laranja-cósmico,
+    // 💙 no 18 Pro = Glacial, 🤍 no 17 Air = Branco-nuvem, 💙 no Duo = Céu Noturno
+    const traduzida=officialColor(generica, modelName);
+    return traduzida || generica;
+  }
   return null; }
 // true se a linha é só cor/preço/capacidade/bateria (continuação do modelo de cima);
 // false se traz o nome de OUTRO aparelho (não deve colar no cabeçalho anterior)
@@ -586,23 +833,27 @@ function soContinuacao(line){
   t=t.replace(/\b\d+[.,]?\d*\s*(gb|tb|gigas?|mah|w)\b/g,' ');           // capacidades/bateria
   t=t.replace(/\b\d{1,2}\s*ram\b/g,' ').replace(/\bram\b/g,' ');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
-  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*/g,' ');
-  for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');       // cores (mesmo grudadas)
+  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*|ativad[oa]|seminovo\w*|\bcpo\b|\bswap\b|vitrine|usado|caixa\s*aberta/g,' ');
+  for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');
+  t=t.replace(/\bcaixa\s*aberta\b/g,' ').replace(/\bcaixa\b/g,' ').replace(/\baberta\b/g,' ');       // cores (mesmo grudadas)
   // sobra algum TOKEN com letra (nome de outro aparelho, ex.: "A50", "note 60x")? então NÃO é continuação.
   // letras soltas (s/m, p/g de tamanho de pulseira) são ignoradas.
   const tokens=t.replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(tk=>tk.length>1);
   return !tokens.some(tok=>/[a-z]/.test(tok));
 }
 function parse(text){
-  let store=null, storeFromSender=false, header=null, headerCond=null, headerPrice=null, section=null, secBrand=null, pendingColors=[];
+  let store=null, storeFromSender=false, header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, pendingColors=[];
+  const flushPending=()=>{ if(pendingColors.length && header && headerPrice!=null){ for(const cc of pendingColors) records.push({...header,price:headerPrice,store,cond:headerCond||brandDefault(),color:cc,raw:''}); pendingColors=[]; } };
   const records=[]; const contacts={};
   for(let raw of String(text).split('\n')){
     let line=raw.replace(/\s+$/,'');
     const pm=line.match(PREFIX_RE);
-    if(pm){ const sender=pm[1].trim(); store=sender.toUpperCase(); storeFromSender=true; section=null; header=null; headerCond=null; headerPrice=null; secBrand=null;
+    if(pm){ const sender=pm[1].trim(); flushPending(); store=sender.toUpperCase(); storeFromSender=true; section=null; header=null; headerCond=null; headerPrice=null; secBrand=null;
       if(isPhone(sender) && !contacts[store]) contacts[store]=sender.trim();
       line=pm[2]; if(!line.trim()) continue; }
     if(!line.trim()){ continue; }
+    // linha só com telefone (ex.: "(11) 98765-4321") não é preço nem modelo
+    if(!/[a-zA-ZÀ-ÿ]/.test(line) && line.replace(/\D/g,'').length>=10) continue;
     // só deixa o texto definir a loja se a lista NÃO veio com o remetente no cabeçalho (ex.: lista colada)
     const st=detectStore(line); if(st && !storeFromSender) store=st;
     const cm=line.match(WA_LINK_RE);
@@ -611,40 +862,60 @@ function parse(text){
       const ph=line.match(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}/);
       if(ph) contacts[store]=ph[0]; }
     // "Lacrado" sozinho logo após um modelo é a condição DELE, não uma nova seção
-    if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim())){
+    if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim().replace(/^[*\s]+|[*\s]+$/g,''))){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
     }
-    const sc=isSectionCond(line); if(sc){ section=sc; header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
-    if(isDivider(line)){ section=null; header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
-    const prices=extractPrices(line);
+    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
+    if(isDivider(line)){ flushPending(); section=null; secBrand=null; header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
+    let prices=extractPrices(line);
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
     const model=parseModel(modelSrc);
+    // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
+    // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
+    if(!prices.length && !model && header){
+      const m3=line.match(/(?<![\d.,\/A-Za-z])(\d{3})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/);
+      if(m3) prices=[+m3[1]];
+    }
     // cabeçalho de OUTRO produto não reconhecido (relógio/tablet/acessório) → zera o cabeçalho,
     // pra o preço dele não colar no celular anterior (ex.: Apple Watch "SERIE ULTRA 49MM", iPad "11 INCH")
     const novoProduto = line.includes('♻') ||
       /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
-    if(novoProduto && !model){ header=null; headerCond=null; headerPrice=null; continue; }
+    if(novoProduto && !model){ flushPending(); header=null; headerCond=null; headerPrice=null; continue; }
     const lc=lineCond(line);
-    const col=detectColor(line);
+    const colsLine=detectColors(line, model?model.name:(header?header.name:null));
+    // linha que é só o nome da loja (ex.: rodapé "📞 PRATA CELL") não é cor — "Prata" não vira oferta
+    const txtLimpo=clean(line).toLowerCase().replace(/\s+/g,' ').trim();
+    const ehRodape=!!store && txtLimpo===String(store).toLowerCase().trim();
     if(model && prices.length){
-      const cond=lc || (model.brand==='iphone'?section:null) || brandDefault();
-      for(const p of prices) records.push({...model,price:p,store,cond,color:col,raw:line.trim()});
-      header=model; headerCond=cond; headerPrice=prices[0]; pendingColors=[];
+      const cond=lc || (secBrand===model.brand?section:null) || brandDefault();
+      const cs=colsLine.length?colsLine:[null];
+      for(const p of prices) for(const cc of cs) records.push({...model,price:p,store,cond,color:cc,raw:line.trim()});
+      flushPending(); header=model; headerCond=cond; headerPrice=prices[0]; headerPriceFromModel=true; pendingColors=[];
     } else if(model && !prices.length){
-      header=model; headerCond=lc || (model.brand==='iphone'?section:null) || brandDefault(); headerPrice=null; pendingColors=[];
+      flushPending(); header=model; headerCond=lc || (secBrand===model.brand?section:null) || brandDefault(); headerPrice=null; headerPriceFromModel=false; pendingColors=[];
     } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || brandDefault();
-      headerPrice=prices[0]; headerCond=cond;   // preço do cabeçalho: as linhas só de cor herdam ele
-      const cols=pendingColors.length?pendingColors:[col];
-      for(const p of prices) for(const cc of cols) records.push({...header,price:p,store,cond,color:cc,raw:line.trim()});
+      headerPrice=prices[0]; headerPriceFromModel=false;
+      // "(CAIXA ABERTA)" vale só pra essa oferta, não contamina as próximas cores do modelo
+      if(!/caixa\s*aberta/i.test(line)) headerCond=cond;
+      // a cor da linha soma às pendentes (não escolhe uma ou outra): evita perder a cor
+      // quando o preço anterior veio com erro de digitação (ex.: CELL CENTER "R$ 8.8650")
+      const cols=[...pendingColors];
+      for(const cc of colsLine) if(cc && !cols.includes(cc)) cols.push(cc);
+      if(!cols.length) cols.push(null);
+      // capacidade na linha do preço (ex.: "▪️ 256GB — R$ 4.100" sob "MacBook Pro M1"): vale pra essa oferta
+      const sp=(!header.storage || !header.ram) ? parseSpecs(modelSrc) : {storage:null,ram:null};
+      const stor=header.storage || sp.storage, ram=header.ram || sp.ram;
+      for(const p of prices) for(const cc of cols) records.push({...header,price:p,store,cond,storage:stor,ram,color:cc,raw:line.trim()});
       pendingColors=[];
-    } else if(!prices.length && col && header && headerPrice!=null){
+    } else if(!prices.length && colsLine.length && header && !ehRodape && headerPrice!=null && headerPriceFromModel){
       // linha só de cor que herda o preço do modelo (ex.: HM: "🔵GLACIER" sob "IPHONE 18 ... 💰8.640")
-      records.push({...header,price:headerPrice,store,cond:headerCond||brandDefault(),color:col,raw:line.trim()});
-    } else if(!prices.length && col && header && headerPrice==null){
-      // cor sem preço ainda: vale pro preço da próxima linha (ex.: "🩵 TEAL" / "💙 ULTRAMARINE" / "R$ 4.350")
-      if(!pendingColors.includes(col)) pendingColors.push(col);
+      for(const cc of colsLine) records.push({...header,price:headerPrice,store,cond:lc||headerCond||brandDefault(),color:cc,raw:line.trim()});
+    } else if(!prices.length && colsLine.length && header && !ehRodape){
+      // cor sem preço na linha: vale pro preço da próxima linha (ex.: "🩵 TEAL" / "💙 ULTRAMARINE" / "R$ 4.350",
+      // ou o formato do Gustavo: cor depois de um preço, com o preço dela na linha seguinte)
+      for(const cc of colsLine) if(!pendingColors.includes(cc)) pendingColors.push(cc);
     } else if(!prices.length && lc && header){
       headerCond=lc;
     }
@@ -654,7 +925,7 @@ function parse(text){
 }
 
 /* ---------- ESTADO / UI ---------- */
-let GROUPS=[]; let SORT='brand'; let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas'; let RAMF='Todas'; let VARF='Todas'; let VARIANTF='Todas'; let BRANDMENU_OPEN=false;
+let GROUPS=[]; let SORT='price'; let VIEW='oferta'; let FILTERMENU=null;   // sempre: menor preço + por oferta (sem botões pra trocar) let CAT='Todas'; let STOR='Todas'; let COL='Todas'; let BRANDF='Todas'; let RAMF='Todas'; let VARF='Todas'; let VARIANTF='Todas'; let SIZEF='Todas'; let WATCHF='Todas'; let BRANDMENU_OPEN=false;
 let DETECTED_CONTACTS={}; let CARD_IDX={};
 let PRELOAD_CONTACTS={}; let LIVE_UPDATED=null;
 const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPods',
@@ -662,8 +933,8 @@ const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPod
   galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin',
   kingkong:'KingKong','king kong':'KingKong',cubot:'Cubot',doogee:'Doogee',oukitel:'Oukitel',
   ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone',
-  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac'};
-const BRAND_ORDER=['iphone','ipad','apple watch','macbook','airpods','imac','samsung','galaxy','motorola','moto',
+  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac','mac studio':'Mac Studio','mac mini':'Mac Mini',pencil:'Apple Pencil',teclado:'Teclado',trackpad:'Trackpad',mouse:'Mouse'};
+const BRAND_ORDER=['iphone','ipad','apple watch','macbook','imac','mac studio','mac mini','airpods','pencil','teclado','trackpad','mouse','samsung','galaxy','motorola','moto',
   'redmi','poco','realme','xiaomi','hotwav','garmin','kingkong','cubot'];
 function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
   .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
@@ -675,7 +946,7 @@ function run(keepView){
   const text=document.getElementById('input').value;
   const recs=parse(text);
   const map=new Map();
-  for(const r of recs){ const k=normKey(r); if(!map.has(k)) map.set(k,[]); map.get(k).push(r); }
+  for(const r of recs){ const k=VIEW==='oferta' ? (normKey(r)+' | '+(r.color||'Sem cor')+' | '+(r.store||'Sem loja')) : normKey(r); if(!map.has(k)) map.set(k,[]); map.get(k).push(r); }
   GROUPS=[];
   for(const [k,rs] of map){
     rs.sort((a,b)=>a.price-b.price);
@@ -684,18 +955,21 @@ function run(keepView){
     let off=rs;
     if(rs.length>=5){ const s=rs.map(r=>r.price).slice().sort((a,b)=>a-b); const med=s[Math.floor(s.length/2)];
       const f=rs.filter(r=>r.price>=med*0.35); if(f.length>=2) off=f; }
-    GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,ram:off[0].ram,
+    if(VIEW==='oferta') off=off.slice(0,1);   // um cartão por oferta: só a mais barata daquela cor/loja
+    GROUPS.push({key:k,brand:off[0].brand,name:off[0].name,storage:off[0].storage,ram:off[0].ram,size:off[0].size,wsize:off[0].wsize,
       cond:off[0].cond,offers:off,min:off[0].price,
       variants:[...new Set(off.map(o=>o.variant).filter(Boolean))]});
   }
   const stores=new Set(recs.map(r=>r.store).filter(Boolean));
   document.getElementById('stats').innerHTML=
-    stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
+    stat(GROUPS.length,VIEW==='oferta'?'ofertas':'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
   updateHdrLive();
-  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; BRANDMENU_OPEN=false; }
+  if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; SIZEF='Todas'; WATCHF='Todas'; BRANDMENU_OPEN=false; FILTERMENU=null; }
   else { if(!GROUPS.some(g=>g.cond===CAT)) CAT='Todas';
          if(BRANDF!=='Todas' && !GROUPS.some(g=>g.brand===BRANDF)) BRANDF='Todas';
-         if(RAMF!=='Todas' && !GROUPS.some(g=>g.ram===RAMF)) RAMF='Todas'; }
+         if(RAMF!=='Todas' && !GROUPS.some(g=>g.ram===RAMF)) RAMF='Todas';
+         if(SIZEF!=='Todas' && !GROUPS.some(g=>g.size===SIZEF)) SIZEF='Todas';
+         if(WATCHF!=='Todas' && !GROUPS.some(g=>g.wsize===WATCHF)) WATCHF='Todas'; }
   buildCats(); buildBrands(); buildFilterPanel(); buildVariantBar(); updateFilterBtn();
   document.getElementById('inputArea').classList.add('hide');
   document.getElementById('results').classList.remove('hide');
@@ -705,9 +979,10 @@ function updateHdrLive(){
   const el=document.getElementById('hdrLive'); if(!el) return;
   if(!LIVE_UPDATED){ el.className='hdr-live off'; el.innerHTML='<span class="pulse"></span>aguardando'; return; }
   const d=new Date(LIVE_UPDATED); const mins=isNaN(d)?0:Math.round((Date.now()-d.getTime())/60000);
-  const txt = mins<1?'agora':(mins<60?('há '+mins+' min'):('há '+Math.round(mins/60)+'h'));
+  const hora=isNaN(d)?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  if(mins>=60){ el.className='hdr-live off'; el.innerHTML=`<span class="pulse"></span>⚠ atualizado às <b>${hora}</b>`; return; }
   el.className='hdr-live';
-  el.innerHTML=`<span class="pulse"></span>ao vivo · <b>${txt}</b>`;
+  el.innerHTML=`<span class="pulse"></span>ao vivo · <b>${hora}</b>`;
 }
 function stat(n,l){ return `<div class="stat"><b>${n}</b><span>${l}</span></div>`; }
 function buildCats(){
@@ -760,7 +1035,7 @@ function buildVariantBar(){
   const el=document.getElementById('variantBar'); if(!el) return;
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
   const base=iphoneBaseFromQuery(q);
-  if(!base){ el.innerHTML=''; el.classList.add('hide'); return; }
+  if(!base){ el.innerHTML=''; el.classList.add('hide'); VARF='Todas'; return; }
   const variants=new Set();
   for(const g of GROUPS){
     if((CAT!=='Todas'&&g.cond!==CAT)||(BRANDF!=='Todas'&&g.brand!==BRANDF)) continue;
@@ -769,7 +1044,7 @@ function buildVariantBar(){
     if(!gm || gm[1]!==base) continue;
     variants.add(iphoneVariant(g.name));
   }
-  if(variants.size<2){ el.innerHTML=''; el.classList.add('hide'); return; }
+  if(variants.size<2){ el.innerHTML=''; el.classList.add('hide'); VARF='Todas'; return; }
   if(VARF==='Todas'){   // busca já dizendo a variante ("17 pro max") pré-seleciona
     if(/pro max/.test(q)) VARF='Pro Max';
     else if(/\bpro\b/.test(q)) VARF='Pro';
@@ -790,78 +1065,104 @@ function currentMatches(){
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
   return GROUPS.filter(g=> (CAT==='Todas'||g.cond===CAT) && (BRANDF==='Todas'||g.brand===BRANDF) &&
     (VARF==='Todas'||iphoneVariant(g.name)===VARF) &&
-    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')).toLowerCase().includes(q)));
+    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')+' '+(g.size||'')).toLowerCase().includes(q)));
 }
+function toggleFilterMenu(id){ FILTERMENU=(FILTERMENU===id?null:id); buildFilterPanel(); }
 function buildFilterPanel(){
   const el=document.getElementById('filterPanel'); if(!el) return;
   const base=currentMatches();
   const sc={}; for(const g of base){ const s=g.storage||'?'; if(s!=='?') sc[s]=(sc[s]||0)+1; }
   const stors=Object.keys(sc).sort((a,b)=>storGB(a)-storGB(b));
-  const cc={}; for(const g of base) for(const o of g.offers){ if(o.color) cc[o.color]=(cc[o.color]||0)+1; }
-  const cols=Object.keys(cc).sort((a,b)=>cc[b]-cc[a]);
-  let h='';
-  if(stors.length>1){
-    h+=`<div class="frow"><span class="fil-label">Capacidade</span>`+
-       `<button class="catbtn sm ${STOR==='Todas'?'on':''}" onclick="setStor('Todas')">Todas</button>`;
-    for(const s of stors) h+=`<button class="catbtn sm ${STOR===s?'on':''}" onclick="setStor('${s}')">${s}</button>`;
-    h+=`</div>`;
-  }
   const rc={}; for(const g of base){ const s=g.ram||'?'; if(s!=='?') rc[s]=(rc[s]||0)+1; }
   const rams=Object.keys(rc).sort((a,b)=>parseInt(a)-parseInt(b));
-  if(rams.length>1){
-    h+=`<div class="frow"><span class="fil-label">RAM</span>`+
-       `<button class="catbtn sm ${RAMF==='Todas'?'on':''}" onclick="setRam('Todas')">Todas</button>`;
-    for(const s of rams) h+=`<button class="catbtn sm ${RAMF===s?'on':''}" onclick="setRam('${s}')">${s}</button>`;
-    h+=`</div>`;
-  }
+  const sc3={}; for(const g of base){ const s=g.size||'?'; if(s!=='?') sc3[s]=(sc3[s]||0)+1; }
+  const telas=Object.keys(sc3).sort((a,b)=>parseFloat(a)-parseFloat(b));
+  const wc={}; for(const g of base){ const s=g.wsize||'?'; if(s!=='?') wc[s]=(wc[s]||0)+1; }
+  const tamanhos=Object.keys(wc).sort((a,b)=>parseInt(a)-parseInt(b));
   const vc={}; for(const g of base) for(const o of g.offers){ if(o.variant) for(const v of o.variant.split(' · ')) vc[v]=(vc[v]||0)+1; }
   const vars=Object.keys(vc).sort((a,b)=>vc[b]-vc[a]);
+  const cc={}; for(const g of base) for(const o of g.offers){ if(o.color) cc[o.color]=(cc[o.color]||0)+1; }
+  const cols=Object.keys(cc).sort((a,b)=>cc[b]-cc[a]);
+  // cada filtro é um submenu: toca no botão pra abrir as opções dele
+  const cats=[];
+  const opt=(cur,val,fn)=>`<button class="catbtn sm ${cur===val?'on':''}" onclick="${fn}">${val}</button>`;
+  if(stors.length>1){
+    let o=`<button class="catbtn sm ${STOR==='Todas'?'on':''}" onclick="setStor('Todas')">Todas</button>`;
+    for(const s of stors) o+=opt(STOR,s,`setStor('${s}')`);
+    cats.push({id:'cap',label:'Capacidade',active:STOR,opts:o});
+  }
+  if(rams.length>1){
+    let o=`<button class="catbtn sm ${RAMF==='Todas'?'on':''}" onclick="setRam('Todas')">Todas</button>`;
+    for(const s of rams) o+=opt(RAMF,s,`setRam('${s}')`);
+    cats.push({id:'ram',label:'RAM',active:RAMF,opts:o});
+  }
+  if(telas.length>1){
+    let o=`<button class="catbtn sm ${SIZEF==='Todas'?'on':''}" onclick="setSizeF('Todas')">Todas</button>`;
+    for(const s of telas) o+=`<button class="catbtn sm ${SIZEF===s?'on':''}" onclick="setSizeF('${s.replace(/"/g,'&quot;')}')">${s}</button>`;
+    cats.push({id:'tela',label:'Tela',active:SIZEF,opts:o});
+  }
+  if(tamanhos.length>1){
+    let o=`<button class="catbtn sm ${WATCHF==='Todas'?'on':''}" onclick="setWatchF('Todas')">Todos</button>`;
+    for(const s of tamanhos) o+=opt(WATCHF,s,`setWatchF('${s}')`);
+    cats.push({id:'tam',label:'Tamanho',active:WATCHF,opts:o});
+  }
   if(vars.length>1){
-    h+=`<div class="frow"><span class="fil-label">Versão</span>`+
-       `<button class="catbtn sm ${VARIANTF==='Todas'?'on':''}" onclick="setVariantF('Todas')">Todas</button>`;
-    for(const v of vars) h+=`<button class="catbtn sm ${VARIANTF===v?'on':''}" onclick="setVariantF('${v}')">${v}</button>`;
-    h+=`</div>`;
+    let o=`<button class="catbtn sm ${VARIANTF==='Todas'?'on':''}" onclick="setVariantF('Todas')">Todas</button>`;
+    for(const v of vars) o+=opt(VARIANTF,v,`setVariantF('${v}')`);
+    cats.push({id:'ver',label:'Versão',active:VARIANTF,opts:o});
   }
   if(cols.length){
-    h+=`<div class="frow"><span class="fil-label">Cor</span>`+
-       `<button class="catbtn sm ${COL==='Todas'?'on':''}" onclick="setCol('Todas')">Todas</button>`;
-    for(const c of cols) h+=`<button class="catbtn sm ${COL===c?'on':''}" onclick="setCol('${c}')">${c}</button>`;
-    h+=`</div>`;
+    let o=`<button class="catbtn sm ${COL==='Todas'?'on':''}" onclick="setCol('Todas')">Todas</button>`;
+    for(const c of cols) o+=`<button class="catbtn sm ${COL===c?'on':''}" onclick="setCol('${c}')">${colorDot(c)}${c}</button>`;
+    cats.push({id:'cor',label:'Cor',active:COL,opts:o});
   }
-  if((STOR!=='Todas')||(COL!=='Todas')||(RAMF!=='Todas')||(VARIANTF!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
+  let h='';
+  if(cats.length){
+    h+=`<div class="frow">`;
+    for(const c of cats) h+=`<button class="catbtn sm ${FILTERMENU===c.id||c.active!=='Todas'?'on':''}" onclick="toggleFilterMenu('${c.id}')">${c.label}${c.active!=='Todas'?' · '+c.active:''} ▾</button>`;
+    h+=`</div>`;
+    const open=cats.find(c=>c.id===FILTERMENU);
+    if(open) h+=`<div class="frow fsub">${open.opts}</div>`;
+  }
+  if((STOR!=='Todas')||(COL!=='Todas')||(RAMF!=='Todas')||(VARIANTF!=='Todas')||(SIZEF!=='Todas')||(WATCHF!=='Todas')) h+=`<div class="frow"><button class="flimpar" onclick="clearFilters()">limpar filtros</button></div>`;
   el.innerHTML = h || '<div class="fil-empty">Sem variações pra filtrar.</div>';
 }
 function setVariantF(v){ VARIANTF=v; buildFilterPanel(); updateFilterBtn(); render(); }
 function setStor(s){ STOR=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function setRam(s){ RAMF=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function setCol(c){ COL=c; buildFilterPanel(); updateFilterBtn(); render(); }
-function clearFilters(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARIANTF='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
+function clearFilters(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARIANTF='Todas'; SIZEF='Todas'; WATCHF='Todas'; buildFilterPanel(); updateFilterBtn(); render(); }
+function setWatchF(s){ WATCHF=s; buildFilterPanel(); updateFilterBtn(); render(); }
+function setSizeF(s){ SIZEF=s; buildFilterPanel(); updateFilterBtn(); render(); }
 function toggleFilters(){ const el=document.getElementById('filterPanel'); el.classList.toggle('hide'); buildFilterPanel(); updateFilterBtn(); }
 function updateFilterBtn(){
   const b=document.getElementById('filterBtn'); if(!b) return;
-  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0)+(RAMF!=='Todas'?1:0)+(VARIANTF!=='Todas'?1:0);
+  const n=(STOR!=='Todas'?1:0)+(COL!=='Todas'?1:0)+(RAMF!=='Todas'?1:0)+(VARIANTF!=='Todas'?1:0)+(SIZEF!=='Todas'?1:0)+(WATCHF!=='Todas'?1:0);
   const open=!document.getElementById('filterPanel').classList.contains('hide');
   b.classList.toggle('on', n>0||open);
   b.textContent = n? ('⚙ Filtros · '+n) : '⚙ Filtros';
 }
-function onSearch(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
-function setSort(s){ SORT=s;
-  document.getElementById('sB').classList.toggle('on',s==='brand');
-  document.getElementById('sP').classList.toggle('on',s==='price'); render(); }
+function onSearch(){ STOR='Todas'; COL='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; SIZEF='Todas'; WATCHF='Todas'; FILTERMENU=null;
+  // pesquisou um modelo: ordena do mais barato ao mais caro, um cartão por oferta
+  if((document.getElementById('q').value||'').trim()){ SORT='price';
+    if(VIEW!=='oferta'){ VIEW='oferta'; run(true); return; } }
+  buildFilterPanel(); buildVariantBar(); updateFilterBtn(); render(); }
 
 function render(){
   buildVariantBar();
   const q=(document.getElementById('q').value||'').toLowerCase().trim();
-  const expand = !!q || STOR!=='Todas' || COL!=='Todas' || RAMF!=='Todas' || VARF!=='Todas' || VARIANTF!=='Todas';
+  const expand = false;   // cartões sempre fechados, igual ao da lista (toque pra ver a oferta)
   let items=GROUPS.filter(g=>
     (CAT==='Todas'||g.cond===CAT) &&
     (BRANDF==='Todas'||g.brand===BRANDF) &&
     (STOR==='Todas'||g.storage===STOR) &&
     (RAMF==='Todas'||g.ram===RAMF) &&
+    (SIZEF==='Todas'||g.size===SIZEF) &&
+    (WATCHF==='Todas'||g.wsize===WATCHF) &&
     (VARF==='Todas'||iphoneVariant(g.name)===VARF) &&
     (VARIANTF==='Todas'||g.offers.some(o=>o.variant&&o.variant.split(' · ').includes(VARIANTF))) &&
     (COL==='Todas'||g.offers.some(o=>o.color===COL)) &&
-    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')).toLowerCase().includes(q)));
+    (!q || (g.name+' '+(g.storage||'')+' '+(g.ram||'')+' '+(g.size||'')).toLowerCase().includes(q)));
   items=items.map(g=>{
     let ov=g.offers;
     if(COL!=='Todas') ov=ov.filter(o=>o.color===COL);
@@ -904,7 +1205,7 @@ function card(g,expand){
   let offers='';
   g.offers.forEach((o,i)=>{
     const wb=`<button class="wabtn" onclick="event.stopPropagation();waFromCard('${id}',${i})" title="Abrir conversa da loja">💬</button>`;
-    const colTag=o.color?`<span class="ocolor">${o.color}</span>`:'';
+    const colTag=o.color?`<span class="ocolor">${colorDot(o.color)}${o.color}</span>`:'';
     const varTag=o.variant?`<span class="ocolor">${o.variant}</span>`:'';
     offers+=`<div class="offer ${i===0?'best':''}">
       <div><div class="op">${brl(o.price)}</div><div class="raw">${escapeHtml(o.raw).slice(0,120)}</div></div>
@@ -919,12 +1220,12 @@ function card(g,expand){
     ${hasC?'💬 Falar com '+(bStore?escapeHtml(bStore):'a loja'):'➕ Adicionar contato da loja'}</button>`;
   return `<div class="card" style="--c:${cc}">
     <div class="top" onclick="toggle('${id}')">
-      <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}${g.ram? ' \u00b7 '+g.ram+' RAM':''}</small></span>
-        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}${g.ram?`<span class="chip">${g.ram} RAM</span>`:''}${(g.variants||[]).map(v=>`<span class="chip">${v}</span>`).join('')}
+      <div><span class="model">${titleCase(g.name)}<small>${g.storage||''}${g.ram? ' \u00b7 '+g.ram+' RAM':''}${g.size? ' \u00b7 '+g.size:''}</small></span>
+        <div class="meta">${cch}<span class="chip">${n} ${n>1?'ofertas':'oferta'}</span>${sch}${VIEW==='oferta'&&g.offers[0].color?`<span class="chip">${colorDot(g.offers[0].color)}${g.offers[0].color}</span>`:''}${g.ram?`<span class="chip">${g.ram} RAM</span>`:''}${g.size?`<span class="chip">${g.size}</span>`:''}${(g.variants||[]).map(v=>`<span class="chip">${v}</span>`).join('')}
         ${(n>1&&!expand)?'<span style="font-size:11px">toque p/ ver todas ▾</span>':''}</div></div>
       <div class="price">${brl(g.min)}</div>
     </div>
-    ${expand?'':cta}
+    ${cta}
     <div class="offers${expand?' open':''}" id="${id}">${offers}</div>
   </div>`;
 }
@@ -951,7 +1252,7 @@ function normalizeContact(v){ v=(v||'').trim(); if(!v) return null;
   // internacional já com DDI (ex.: +961 Líbano, +971, +1). 8–13 dígitos; 14+ é LID/ inválido
   if(d.length>=8 && d.length<=13) return {type:'phone',num:d};
   return null; }
-function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
+function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''}${g.size? ' · '+g.size:''} (${g.cond}) por ${brl(o.price)}. Ainda está disponível?`; }
 function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];
   const nc=normalizeContact(getContact(o.store));
@@ -1003,7 +1304,7 @@ function copySummary(){
     let cur=null;
     for(const g of sub){
       if(g.brand!==cur){ cur=g.brand; t+=`\n*${(BRAND_LABEL[cur]||titleCase(cur)).toUpperCase()}*\n`; }
-      t+=`• ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''} — ${brl(g.min)}\n`;
+      t+=`• ${titleCase(g.name)} ${g.storage||''}${g.ram? ' · '+g.ram+' RAM':''}${g.size? ' · '+g.size:''} — ${brl(g.min)}\n`;
     }
   }
   navigator.clipboard.writeText(t).then(()=>flash('Resumo copiado!')).catch(()=>{
@@ -1011,10 +1312,10 @@ function copySummary(){
     document.execCommand('copy'); ta.remove(); flash('Resumo copiado!'); });
 }
 async function downloadCSV(){
-  let rows=[['categoria','marca','modelo','armazenamento','ram','menor_preco','ofertas','lojas']];
+  let rows=[['categoria','marca','modelo','armazenamento','ram','tela','menor_preco','ofertas','lojas']];
   for(const g of GROUPS){
     const stores=[...new Set(g.offers.map(o=>o.store).filter(Boolean))].join(' / ');
-    rows.push([g.cond,BRAND_LABEL[g.brand]||g.brand,titleCase(g.name),g.storage||'',g.ram||'',
+    rows.push([g.cond,BRAND_LABEL[g.brand]||g.brand,titleCase(g.name),g.storage||'',g.ram||'',g.size||'',
       g.min.toFixed(2).replace('.',','),g.offers.length,stores]);
   }
   const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');
@@ -1041,7 +1342,18 @@ function editAgain(){ document.getElementById('results').classList.add('hide');
 function clearAll(){ document.getElementById('input').value=''; }
 function loadExample(){ document.getElementById('input').value=EXAMPLE; run(); }
 
-const SEED="[03/12, 09:35] +961 70 233 277: ━━━━━━━━━━━━━━━━━━━━\n✨ LISTA DE TRANSMISSÃO | 03/12\n11✨\n━━━━━━━━━━━━━━━━━━━━\n\n🔗 GRUPO DE OFERTAS:\n\nhttps://chat.whatsapp.com/Ddkuk6hym0oFDdqC6uPJ7P\n\n🧾 EMITIMOS NOTA FISCAL\nAcréscimo de 2% sobre o valor da nota.\n\n╔══════════════════╗\n🍎 IPHONES LACRADOS\n╚══════════════════╝\n✅ 1 ano de garantia Apple\n\n📲18 pro Max 256gb—🇱🇷\n⚫Preto R$:8400\n🟣BurgundyR$:8800\n\n📲17 pro Max| 512GB \n🟠Laranja— R$: 8200\n🔵Azul —R$: 8450\n\n📲16 pro Max 256gb—CPO\n⚪Branco R$: 6500\n⚫Preto R$:6500\n\n📲15 128 \n💕Rosa R$:3650\n🔵Azul R$3650\n⚫Preto R$: 3650\n\n📲15 256gb—R$:4190\n💕Rosa \n \n📲15 pro 128gb CPO—\n⚫Preto R$:4750\n⚪Branco R$: 4750\n\n📲15 pro 256gb CPO—\n⚫Preto R$:5000\n⚪Branco 5000\n\n📲13 128gb CPO—R$:2850\n⚫Preto\n\n🕶️ Ray-Ban meta— Skyler\n2• geração \nR$:2700\nPreto BRILHANTE ( com lentes verde G15)\nCinza-claro brilhantes ( com lentes azul-safira) \nPreto BRILHANTE( com lentes grafite degradê polarizadas ) \n\n⌚ Galaxy watch8 \nR$: 1200\n\n⌚Powerbeats pro 2 \nR$: 1200\n \n⌨️TECLADO Microsoft Surface pro \nR$:1450 \n\n╔══════════════════╗\n🚨 IPHONES DE VITRINE \n🔥 MEGA PROMOÇÃO\n╚══════════════════╝\n\n✅ 30 dias de garantia✅ \n\n📲12 64GB—R$: 1200\n⚫Preto \n🟣Roxo  \n\n📲12 128GB—R$:1300\n🟣Roxo \n⚫Preto \n⚪Branco \n🔵Azul \n❤️Vermelho \n🟢Verde \n\n📲12 pro 256GB—R$:1700\n🟠Gold \n🔵Azul \n⚫Preto \n⚪Branco \n\n📲12 pro Max 128GB—R$:1900\n🔵 Azul\n⚫Preto \n\n📲13 128GB—\n💕Rose R$:1650\n⚫Preto R$:1550\n❤️Vermelho  R$:1550\n🔵Azul R$: 1550\n\n📲13 pro 128 R$:2200\n⚫Preto \n🔵Azul \n⚪Branco \n🟢Verde \n\n📲13 pro 256 R$: 2300\n🟠Gold \n🔵Azul \n⚫Preto \n⚪Branco \n\n📲14 128GB—R$: 1730\n⚫Preto \n🔵Azul \n🟣Lilás \n❤️Vermelho \n🟡Amarelo \n⚪Branco \n\n📲14 128GB—R$:1800\nAssis/com chip \n⚪Branco \n\n📲14 plus 128 GB—R$;1890\n🟣Roxo \n🔵Azul \n⚫Preto \n❤️Vermelho \n⚪Branco \n\n📲14 pro 128GB—R$2490\n🟣Roxo\n⚫Preto \n\n📲14 pro 256— R$:2600\n🟠Gold \n⚫Preto \n🟣Roxo \n⚪Branco \n\n📲14 pro 512GB—R$:2700\n⚫Preto \n⚪Branco \n🟠Gold \n🟣roxo \n\n📲14 pro Max 128 GB—R$:2780\n⚫Preto \n🟣Roxo\n🟠Gold \n⚪Branco\n \n📲14 pro Max 256 GB—R$:2980\n⚫Preto \n🟣Roxo\n🟠Gold \n⚪Branco\n\n📲15 128 GB—R$:2380\n⚫Preto \n💕Rose \n🟢Verde \n\n📱 15 | 128 GB | AS-IS+ — R$ 2950\n⚫ Preto\n✅ Nunca usado e não ativado\n📌 Com chip físico\n⚠️ Sem garantia Apple\n\n📲15 plus 128GB—R$: 2700\n⚫Preto \n💕Rose \n🔵Azul \n\n📲15 pro 128GB—R$:3050\n⚫Preto  \n🩶Natural \n⚪Branco \n🔵Azul\n \n📲15 pro 256GB—R$:3250\n⚫Preto  \n🩶Natural \n⚪Branco \n🔵Azul\n\n📲15 pro Max 256GB—R$:3650\n🩶Natural \n🔵Azul \n⚫Preto \n\n📲15 pro Max 512gb—R$: 3880\n🤍Branco \n⚫Preto \n🔵Azul \n\n📱 16 PRO | 128 GB — R$ 3840\n ⚫ Preto \n\n📱 16 pRO MAX | 256 GB 🇺🇸 — R$ 4600\n🔋 Bateria entre 85% e 100%\n 🟠 Desert\n🩶Natural \n\n📲17 pro 256gb—\n🟠laranja R$:6200\n🔵Azul R$:6200\n\n📲17 pro 256gb\nassis \n🔵Azul 6200\n🟠Laranja 6200\n\n╔══════════════════╗\n🔩 CUBOT — INDESTRUTÍVEIS\n╚══════════════════╝\n✅ 1 ano de garantia de assistência direto com a cubot ( depois de aberto não tem mais resistência a água )\n\n💧 Resistentes a quedas e à água\n\n📱 KINGKONG MINI 4 | 6/128 GB — R$ 1.090\n⚫🟢 Preto com verde\n\n📱 KINGKONG ES | 6/128 GB — R$ 920\n⚫ Preto\n(Bateria 5100 mah) \n\n📱 KINGKONG ES pro | 6/64GB — R$: 799\n⚫ Preto\n(Bateria 5100 mah)\n\n📲Kingkong Dura 8/128 R$:1250\n⚫Preto \n🟢Verde \n(Bateria 5000mah )\n\n📲Kingkong E1 6/128 R$:920\n(Bateria 5100mah )\n⚫🟠Preto com laranja\n\n📱 KINGKONG ES3 | 6/256 GB — R$ 1.240\n⚫ Preto\n(Bateria 10.200 mah)\n\n📱 KINGKONG STAR 2 | 12/256 GB — R$ 1.750\n⚫ Preto\n(Bateria 5100 mah )\n\n📱 KINGKONG 11 | 16/256 GB | ANATEL — R$ 1.800\n⚫ Preto\n(Bateria 10.200 mah) \n\n📲Kingkong ES5 12/128 R$: 1050\n🧡Laranja \n🟡amarelo \n🩶cinza \n(Bateria 7000 mah) \n\n📲Kingkong Power 5 16/128 R$: 1350\n⚫preto \n(Bateria 15.300 mah)\n\n📲Kingkong X Pro 12/256 R$: 1950\nPreto \n(Bateria 10.200 mah)\n\n\n➖➖➖ OUTROS CUBOT➖➖➖\n\n📱 NOTE 60 | 6/128 GB — R$ 800\n⚫ Preto\n\n📲A50 6/128 R$:870(sabor iPhone )\n🔵Azul \n🟣Bordo \n⚫Preto \n🟠Laranja \n\n📱 P90 | 12/256 GB — R$ 1.050\n⚫ Preto\n\n📱 MAX 5 | 12/256 GB — R$ 1.650\n⚫ Preto\n\n📱 X100 | 8/256 GB — R$ 1.240\n⚫ Preto\n\n╔══════════════════╗\n⚫ NOTHING\n╚══════════════════╝\n\n📱 NOTHING PHONE (1) | 8/256 GB — R$ 1.200\n⚫ Preto\n\n🎧 NOTHING EAR (1) ORIGINAL — R$ 650\n\n╔══════════════════╗\n🔌 ACESSÓRIOS\n╚══════════════════╝\n\n📦 Para envio somente de acessórios: mínimo de 10 unidades.\n📦 Valores especiais acima de 200 unidades.\n\n🧲 MAGSAFE CHARGER ORIGINAL CHINA — R$ 35\n✅ Garantia de teste\n\n🔌 CABO USB-C FOXCONN\n• — R$ 20\n\n🔌 CABO APPLE USB ORIGINAL CHINA — R$ 30\n\n🔌 FONTE APPLE USB ORIGINAL CHINA — R$ 30\n\n🔌 CABO USB APPLE FOXCONN\n• 1 unidade — R$ 20\n• Acima de 20 unidades — R$ 6 cada\n\n🔌 FONTE TURBO USB-C FOXCONN\n• 1 unidade — R$ 25\n• Acima de 20 unidades — R$ 15 cada\n\n🔌 CABO USB-C FOXCONN ORIGINAL CHINA — R$ 70\n\n🔌 CABO APPLE USB-C PARA USB-C ORIGINAL — R$ 85\n📦 Retirado da caixa\n\n╔══════════════════╗\n⚠️ POLÍTICA DE GARANTIA\n╚══════════════════╝\n\n✅ Produtos seminovos possuem 30 dias corridos de garantia.\n\n🏷️ A garantia é válida somente com o selo de garantia intacto.\n\n🚫 A remoção do selo invalida automaticamente a garantia.\n\n🚫 Não realizamos trocas ou devoluções de aparelhos sem o selo.\n\n🚫 Danos causados por mau uso não estão cobertos.\n\n🔋 A saúde da bateria não possui garantia.\n\n╔══════════════════╗\n📦 POLÍTICA DE ENVIO\n╚══════════════════╝\n\nTodos os produtos são conferidos e cuidadosamente embalados antes da postagem.\n\nApós o envio, o acompanhamento deverá ser realizado pelo cliente diretamente com os Correios/Sedex.\n\n📍 Fornecemos o código de rastreamento e permanecemos disponíveis para auxiliar no que for possível.\n\n⚠️ Atrasos, extravios ou ocorrências durante o transporte deverão ser tratados diretamente com os Correios.\n\n━━━━━━━━━━━━━━━━━━━━\n🤝 OBRIGADO PELA PREFERÊNCIA!\n━━━━━━━━━━━━━━━━━━━━\n[03/12, 09:37] +961 70 233 277: ━━━━━━━━━━━━━━━━━━━━\n✨ LISTA DE TRANSMISSÃO | 03/12\n11✨\n━━━━━━━━━━━━━━━━━━━━\n\n🔗 GRUPO DE OFERTAS:\n\nhttps://chat.whatsapp.com/Ddkuk6hym0oFDdqC6uPJ7P\n\n🧾 EMITIMOS NOTA FISCAL\nAcréscimo de 2% sobre o valor da nota.\n\n╔══════════════════╗\n🍎 IPHONES LACRADOS\n╚══════════════════╝\n✅ 1 ano de garantia Apple\n\n📲18 pro Max 256gb—🇱🇷\n⚫Preto R$:8400\n🟣BurgundyR$:8750\n\n📲17 pro Max| 512GB \n🟠Laranja— R$: 8200\n🔵Azul —R$: 8450\n\n📲16 pro Max 256gb—CPO\n⚪Branco R$: 6500\n⚫Preto R$:6500\n\n📲15 128 \n💕Rosa R$:3650\n🔵Azul R$3650\n⚫Preto R$: 3650\n\n📲15 256gb—R$:4190\n💕Rosa \n \n📲15 pro 128gb CPO—\n⚫Preto R$:4750\n⚪Branco R$: 4750\n\n📲15 pro 256gb CPO—\n⚫Preto R$:5000\n⚪Branco 5000\n\n📲13 128gb CPO—R$:2850\n⚫Preto\n\n🕶️ Ray-Ban meta— Skyler\n2• geração \nR$:2700\nPreto BRILHANTE ( com lentes verde G15)\nCinza-claro brilhantes ( com lentes azul-safira) \nPreto BRILHANTE( com lentes grafite degradê polarizadas ) \n\n⌚ Galaxy watch8 \nR$: 1200\n\n⌚Powerbeats pro 2 \nR$: 1200\n \n⌨️TECLADO Microsoft Surface pro \nR$:1450 \n\n╔══════════════════╗\n🚨 IPHONES DE VITRINE \n🔥 MEGA PROMOÇÃO\n╚══════════════════╝\n\n✅ 30 dias de garantia✅ \n\n📲12 64GB—R$: 1200\n⚫Preto \n🟣Roxo  \n\n📲12 128GB—R$:1300\n🟣Roxo \n⚫Preto \n⚪Branco \n🔵Azul \n❤️Vermelho \n🟢Verde \n\n📲12 pro 256GB—R$:1700\n🟠Gold \n🔵Azul \n⚫Preto \n⚪Branco \n\n📲12 pro Max 128GB—R$:1900\n🔵 Azul\n⚫Preto \n\n📲13 128GB—\n💕Rose R$:1650\n⚫Preto R$:1550\n❤️Vermelho  R$:1550\n🔵Azul R$: 1550\n\n📲13 pro 128 R$:2200\n⚫Preto \n🔵Azul \n⚪Branco \n🟢Verde \n\n📲13 pro 256 R$: 2300\n🟠Gold \n🔵Azul \n⚫Preto \n⚪Branco \n\n📲14 128GB—R$: 1730\n⚫Preto \n🔵Azul \n🟣Lilás \n❤️Vermelho \n🟡Amarelo \n⚪Branco \n\n📲14 128GB—R$:1800\nAssis/com chip \n⚪Branco \n\n📲14 plus 128 GB—R$;1890\n🟣Roxo \n🔵Azul \n⚫Preto \n❤️Vermelho \n⚪Branco \n\n📲14 pro 128GB—R$2490\n🟣Roxo\n⚫Preto \n\n📲14 pro 256— R$:2600\n🟠Gold \n⚫Preto \n🟣Roxo \n⚪Branco \n\n📲14 pro 512GB—R$:2700\n⚫Preto \n⚪Branco \n🟠Gold \n🟣roxo \n\n📲14 pro Max 128 GB—R$:2780\n⚫Preto \n🟣Roxo\n🟠Gold \n⚪Branco\n \n📲14 pro Max 256 GB—R$:2980\n⚫Preto \n🟣Roxo\n🟠Gold \n⚪Branco\n\n📲15 128 GB—R$:2380\n⚫Preto \n💕Rose \n🟢Verde \n\n📱 15 | 128 GB | AS-IS+ — R$ 2950\n⚫ Preto\n✅ Nunca usado e não ativado\n📌 Com chip físico\n⚠️ Sem garantia Apple\n\n📲15 plus 128GB—R$: 2700\n⚫Preto \n💕Rose \n🔵Azul \n\n📲15 pro 128GB—R$:3050\n⚫Preto  \n🩶Natural \n⚪Branco \n🔵Azul\n \n📲15 pro 256GB—R$:3250\n⚫Preto  \n🩶Natural \n⚪Branco \n🔵Azul\n\n📲15 pro Max 256GB—R$:3650\n🩶Natural \n🔵Azul \n⚫Preto \n\n📲15 pro Max 512gb—R$: 3880\n🤍Branco \n⚫Preto \n🔵Azul \n\n📱 16 PRO | 128 GB — R$ 3840\n ⚫ Preto \n\n📱 16 pRO MAX | 256 GB 🇺🇸 — R$ 4600\n🔋 Bateria entre 85% e 100%\n 🟠 Desert\n🩶Natural \n\n📲17 pro 256gb—\n🟠laranja R$:6200\n🔵Azul R$:6200\n\n📲17 pro 256gb\nassis \n🔵Azul 6200\n🟠Laranja 6200\n\n╔══════════════════╗\n🔩 CUBOT — INDESTRUTÍVEIS\n╚══════════════════╝\n✅ 1 ano de garantia de assistência direto com a cubot ( depois de aberto não tem mais resistência a água )\n\n💧 Resistentes a quedas e à água\n\n📱 KINGKONG MINI 4 | 6/128 GB — R$ 1.090\n⚫🟢 Preto com verde\n\n📱 KINGKONG ES | 6/128 GB — R$ 920\n⚫ Preto\n(Bateria 5100 mah) \n\n📱 KINGKONG ES pro | 6/64GB — R$: 799\n⚫ Preto\n(Bateria 5100 mah)\n\n📲Kingkong Dura 8/128 R$:1250\n⚫Preto \n🟢Verde \n(Bateria 5000mah )\n\n📲Kingkong E1 6/128 R$:920\n(Bateria 5100mah )\n⚫🟠Preto com laranja\n\n📱 KINGKONG ES3 | 6/256 GB — R$ 1.240\n⚫ Preto\n(Bateria 10.200 mah)\n\n📱 KINGKONG STAR 2 | 12/256 GB — R$ 1.750\n⚫ Preto\n(Bateria 5100 mah )\n\n📱 KINGKONG 11 | 16/256 GB | ANATEL — R$ 1.800\n⚫ Preto\n(Bateria 10.200 mah) \n\n📲Kingkong ES5 12/128 R$: 1050\n🧡Laranja \n🟡amarelo \n🩶cinza \n(Bateria 7000 mah) \n\n📲Kingkong Power 5 16/128 R$: 1350\n⚫preto \n(Bateria 15.300 mah)\n\n📲Kingkong X Pro 12/256 R$: 1950\nPreto \n(Bateria 10.200 mah)\n\n\n➖➖➖ OUTROS CUBOT➖➖➖\n\n📱 NOTE 60 | 6/128 GB — R$ 800\n⚫ Preto\n\n📲A50 6/128 R$:870(sabor iPhone )\n🔵Azul \n🟣Bordo \n⚫Preto \n🟠Laranja \n\n📱 P90 | 12/256 GB — R$ 1.050\n⚫ Preto\n\n📱 MAX 5 | 12/256 GB — R$ 1.650\n⚫ Preto\n\n📱 X100 | 8/256 GB — R$ 1.240\n⚫ Preto\n\n╔══════════════════╗\n⚫ NOTHING\n╚══════════════════╝\n\n📱 NOTHING PHONE (1) | 8/256 GB — R$ 1.200\n⚫ Preto\n\n🎧 NOTHING EAR (1) ORIGINAL — R$ 650\n\n╔══════════════════╗\n🔌 ACESSÓRIOS\n╚══════════════════╝\n\n📦 Para envio somente de acessórios: mínimo de 10 unidades.\n📦 Valores especiais acima de 200 unidades.\n\n🧲 MAGSAFE CHARGER ORIGINAL CHINA — R$ 35\n✅ Garantia de teste\n\n🔌 CABO USB-C FOXCONN\n• — R$ 20\n\n🔌 CABO APPLE USB ORIGINAL CHINA — R$ 30\n\n🔌 FONTE APPLE USB ORIGINAL CHINA — R$ 30\n\n🔌 CABO USB APPLE FOXCONN\n• 1 unidade — R$ 20\n• Acima de 20 unidades — R$ 6 cada\n\n🔌 FONTE TURBO USB-C FOXCONN\n• 1 unidade — R$ 25\n• Acima de 20 unidades — R$ 15 cada\n\n🔌 CABO USB-C FOXCONN ORIGINAL CHINA — R$ 70\n\n🔌 CABO APPLE USB-C PARA USB-C ORIGINAL — R$ 85\n📦 Retirado da caixa\n\n╔══════════════════╗\n⚠️ POLÍTICA DE GARANTIA\n╚══════════════════╝\n\n✅ Produtos seminovos possuem 30 dias corridos de garantia.\n\n🏷️ A garantia é válida somente com o selo de garantia intacto.\n\n🚫 A remoção do selo invalida automaticamente a garantia.\n\n🚫 Não realizamos trocas ou devoluções de aparelhos sem o selo.\n\n🚫 Danos causados por mau uso não estão cobertos.\n\n🔋 A saúde da bateria não possui garantia.\n\n╔══════════════════╗\n📦 POLÍTICA DE ENVIO\n╚══════════════════╝\n\nTodos os produtos são conferidos e cuidadosamente embalados antes da postagem.\n\nApós o envio, o acompanhamento deverá ser realizado pelo cliente diretamente com os Correios/Sedex.\n\n📍 Fornecemos o código de rastreamento e permanecemos disponíveis para auxiliar no que for possível.\n\n⚠️ Atrasos, extravios ou ocorrências durante o transporte deverão ser tratados diretamente com os Correios.\n\n━━━━━━━━━━━━━━━━━━━━\n🤝 OBRIGADO PELA PREFERÊNCIA!\n━━━━━━━━━━━━━━━━━━━━\n[03/12, 10:01] +961 70 233 277: Semi novo \n\n📲15 128 GB—R$:2380\n⚫Preto \n🟡Amarelo \n🟢Verde\n[03/12, 10:03] +961 70 233 277: 📲15 128 \n💕Rosa R$:3650\n🔵Azul R$3650\n⚫Preto R$: 3650\n\n📲15 256gb—R$:4190\n💕Rosa\n[03/12, 12:04] +961 70 233 277: Semi novo \n\n📲13 pro max 512gb R$: 2750\n🟢Verde \n🔵Azul \n⚫Preto\n🟠Gold\n[03/12, 12:04] +961 70 233 277: Semi novo 📲13 pro Max 128gb—R$2490\n🔵Azul \n🟠Gold \n⚫Preto \n🟢Verde \n\n📲13 pro Max 256gb—R$:2650\n🔵Azul \n⚫Preto\n🟢Verde\n[03/12, 12:07] +961 70 233 277: Semi novo \n\n📲12 pro Max 128GB—R$:1880\n🔵 Azul\n⚫Preto \n🟠Gold\n[03/12, 12:12] +961 70 233 277: Semi novo \n\n📲12 pro Max 128GB—R$:1880\n🔵 Azul\n⚫Preto \n🟠Gold\n[03/12, 12:53] +961 70 233 277: 📲18 pro Max 256gb—🇱🇷\n⚫Preto R$:8350\n🟣BurgundyR$:8700\n\n\n[03/12, 10:38] +55 11 93222-8395: *📍IPHONES SWAP _(SEMI NOVOS)_📍*\n\n✅GARANTIA DE 30 DIAS PELA LOJA✅ *(🚨⚠️SEM SELO SEM GARANTIA⚠️🚨)*\n\n_🔋BATERIA 80% PRA CIMA🔋_\n\n📲 13 128GB\n       ⚠ GRADE A 🇺🇸\n      💚VERDE💲*1.700,00*\n      🖤PRETO 💲*1.700,00* \n\n📲 13 pro max 128GB\n        ⚠ GRADE A 🇺🇸\n       💚VERDE 💲 *2.650,00*\n\n━━━━━━━━━━━━━━━━━\n\n📲 14 PRO MAX 128GB\n       ⚠ GRADE AB 🇺🇸\n      🖤PRETO💲*3.000,00*\n      💜ROXO💲*3.000,00*\n\n━━━━━━━━━━━━━━━━━\n\n📲 15 pro 128GB\n       ⚠ GRADE A 🇺🇸\n      💙AZUL 💲*3.250,00*\n\n📲 15 pro max 256GB\n       ⚠ GRADE A 🇺🇸\n      💙AZUL 💲*3.850,00*\n      🖤PRETO 💲*3.850,00*\n      🩶NATURAL 💲*3.950,00*\n\n━━━━━━━━━━━━━━━━━\n\n📲 16 128GB\n       ⚠ GRADE A 🇺🇸\n      🖤PRETO💲*3.500,00*\n      💙AZUL 💲*3.500,00*\n\n📲 16 pro max 256 🇺🇸\n       ⚠ GRADE A 🇺🇸\n      💛 Desert *R$4.900,00*\n      🖤 Preto *R$4.900,00*\n[03/12, 10:52] +55 11 93222-8395: *APARELHOS LACRADOS ✅!*\n\n*ATUALIZAÇÃO* 🚨\n\n📱18 pro max 512GB \n🩵 Glacial *R$10.700* 🇺🇸\n🖤 Preto *R$10.700* 🇺🇸\n\n📱18 pro max 256GB\n❤️ Bordo *R$8.800* 🇺🇸\n🩵 Glacier *R$8.700* 🇺🇸\n\n📱18 pro 256GB\n❤️ Bordo *R$8.250* 🇺🇸\n🤍 Silver *R$8.300* 🇺🇸\n🩵 Glacier *R$8.250* 🇺🇸\n🖤 Preto *R$8.250*\n\n\n📱17 pro max 1TB \n💙 Azul *R$10.800* 🇺🇸\n🧡 Laranja *R$10.800* 🇺🇸\n\n*IPHONES CPO (LACRADO)* ✅🔥\n\n📱15 pro 256 CPO\n🩶 Natural *R$4.950* 🇺🇸\n[03/12, 11:20] +55 11 93222-8395: *ATUALIZACAO!* 🚨\n\n💻 MacBook Air M5 13” *16/512*\n🩵 Skyblue *R$8.000*\n💛 Starlight *R$8.000*\n[03/12, 11:55] +55 11 93222-8395: *APARELHOS LACRADOS ✅!*\n\n*ATUALIZAÇÃO* 🚨\n\n📱18 pro max 512GB \n🩵 Glacial *R$10.650* 🇺🇸\n🖤 Preto *R$10.650* 🇺🇸\n\n📱18 pro max 256GB\n❤️ Bordo *R$8.750* 🇺🇸\n🩵 Glacier *R$8.680* 🇺🇸\n\n📱18 pro 256GB\n❤️ Bordo *R$8.200* 🇺🇸\n🤍 Silver *R$8.250* 🇺🇸\n🩵 Glacier *R$8.200* 🇺🇸\n🖤 Preto *R$8.200*\n\n📱17 pro max 1TB \n💙 Azul *R$10.750* 🇺🇸\n🧡 Laranja *R$10.750* 🇺🇸\n\n*IPHONES CPO (LACRADO)* ✅🔥\n\n📱15 pro 256 CPO\n🩶 Natural *R$4.950* 🇺🇸\n[03/12, 12:26] +55 11 93222-8395: *Aparelhos com mensagem* 🅰️\n\n\n*Peças Genuínas*\n\n- 13 128GB:\n💰*R$1590*\n\n- ⁠13 pro max 128GB: \n💰*R$ 2.480,00*\n\n- 14 Pro 128GB:\n💰*R$2.480,00*\n\n- ⁠14 pro max 128GB: \n💰*R$ 2.800,00*\n\n- ⁠15 pro 128GB: \n💰*R$ 3.170,00*\n\n- 16 pro max 256GB: \n💰*R$ 4.650,00* \n\n*Peças Usadas*\n\n- 13 PRO MAX 128GB\n 💰*R$ 2.300,00*\n\n- 14 PRO MAX 128GB\n 💰*R$2.650,00*\n\n📱 *iPhone 13 128GB*\n\n🖤 Preto\n🔋 100%(Bateria Genuína)\n\n📱 *iPhone 13 Pro Max 128GB*\n\n💙 Azul\n🔋 84% (Montagem de placa lógica Genuína)\n🔋 92% (Tela Usada)\n\n💚 Verde\n\n🔋 92%(Tela, câmera e bateria genuína)\n\n🖤 Preto\n🔋87%(Bateria, montagem de placa lógica e câmera genuína)\n🔋 100%(Tela, câmera e bateria genuína)\n🔋 100%(Tela, câmera e bateria genuína)\n\n📱 *iPhone 14 PRO 128GB*\n\n🖤 Preto\n🔋88% ( Bateria/ Montagem de placa/ Câmera ThueDepht Genuína)\n🔋94% (Bateria/ Tela / Câmera ThueDepht é montagem de placa Genuina)\n🔋100% ( Bateria/ Montagem de placa/ Câmera ThueDepht Genuína)\n\n💜Roxo \n🔋 83% ( Bateria/ Montagem de placa/ Câmera ThueDepht Genuína)\n🔋87% (Bateria/ Tela / Câmera ThueDepht é montagem de placa Genuina)\n🔋 88% ( Bateria/ Montagem de placa/ Câmera ThueDepht Genuína)\n🔋 97% ( Bateria/ Câmera e tela Genuína)\n🔋100% (Bateria/ Tela / Câmera ThueDepht e montagem de placa Genuina)\n\n📱 *iPhone 14 Pro Max 128GB*\n\n🖤 Preto\n\n🔋90%(Tela genuína)\n🔋100%(Tela Genuína)\n🔋100%(Tela  Usada)\n\n🧡 Gold\n🔋 86%(Bateria, montagem de placa lógica e câmera TrueDepth Genuína )\n🔋 90% (Tela Usada)\n🔋 100% (Tela Usada)\n\n💜 Roxo\n🔋 83%(Tela Genuína )\n🔋 83%(Tela Genuína )\n🔋 83%(Câmera e câmera ThueDepht Genuína )\n🔋 84%(Tela Genuína )\n🔋 85%(Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n🔋85% (Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n🔋 86%(Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n🔋 90% (Tela Genuína )\n🔋 90% (Tela Genuína )\n🔋 96% (Tela Genuína )\n🔋 100% (Tela Genuína )\n🔋100% (Tela / Bateria Usada)\n\n📱 *iPhone 15 128GB*\n\n🩷Rosa\n🔋 95%(Tela Genuína)\n\n\n📱 *iPhone 15 PRO 128GB*\n  \n🩵Azul\n🔋83%(Tela Genuína)\n🔋86%(Tela Genuína)\n🔋 87%(Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n\n📱 *iPhone 15 PRO MAX 256GB*\n\n🩵Azul\n🔋 84% (Tela Genuína) \n🔋 84%(Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n🔋96%(Bateria e Tela Genuína)\n\n🖤Preto\n🔋 88%(Bateria, câmera TrueDepth e montagem de placa lógica Genuína )\n\n📱 *iPhone 16 Pro Max 256GB*\n\n🖤 Preto\n🔋 95%(Tela Genuína)\n🔋 100%(Tela Genuína)\n🔋 100%(Bateria e montagem de placa lógica Genuína)\n\n🩶Natural\n🔋100%(Bateria e montagem de placa Genuína)\n[03/12, 12:46] +55 11 93222-8395: 📲 *Aparelhos Seminovos de upgrade!✅😍* 📲\n\n📲 16 Pro Max 256GB • Desert\n⚙️ *sem detalhes*\n🔋 89%\n💰 *R$4.800,00*\n\n📲 16 Pro Max 256GB • Natural\n⚙️ *tela genuína*\n🔋 89%\n💰 *R$4.500,00*\n\n📲 16 128GB • Rosa\n⚙️ *com caixa • sem detalhes*\n🔋 88%\n💰 *R$3.600,00*\n\n📲 15 Pro Max 256GB • Natural\n⚙️ *com caixa*\n🔋 83%\n💰 *R$3.800,00*\n\n📲 14 Pro Max 128GB • Roxo\n⚙️ *sem caixa*\n🔋 77%\n💰 *R$2.850,00*\n\n📲 14 128GB • Branco\n⚙️ *sem caixa • detalhes*\n🔋 76%\n💰 *R$1.750,00*\n\n📲 13 Pro Max 128GB • Verde\n⚙️ *sem detalhes*\n🔋 85%\n💰 *R$2.450,00*\n\n📲 13 Pro Max 128GB • Azul\n⚙️ *tela desconhecida*\n🔋 78% \n💰 *R$1.950,00*\n\n📲 13 128GB • Branco\n⚙️ *tela genuína*\n🔋 78%\n💰 *R$1.400,00*\n\n📲 13 128GB • Azul\n⚙️ *detalhes carcaça*\n🔋 100%\n💰 *R$1.450,00*\n\n📲 12 Pro Max 128GB • Grafite\n⚙️ *sem caixa*\n🔋 78%\n💰 *R$1.750,00*\n\n📲 12 Pro 128GB • Azul\n⚙️ *sem caixa*\n🔋 89%\n💰 *R$1.550,00*\n\n📲 12 128GB • Azul\n⚙️ *sem caixa*\n🔋 76%\n💰 *R$1.100,00*\n\n📲 11 Pro Max 256GB • Grafite\n⚙️ *msg bateria desconhecida*\n🔋 100%\n💰 *R$1.250,00*\n\n💻 Mac Air M4 13” • SKY Blue\n⚙️ 16GB RAM | 256GB SSD\n⚙️ *completo • 173 CICLOS*\n🔋 100%\n💰 *R$5.500,00*\n\n🎧 AirPods Max (A2096)\n⚙️ *com caixa • completo*\n💰 *R$1.750,00*\n\n⌚️ S8 45MM • Midnight \n⚙️ *completo*\n💰 *R$950,00*\n\n⌚️ S7 41MM GPS + CELL\n⚙️ *somente carregador*\n💰 *R$800,00*\n\n\n[03/12, 11:16] pointcellsp 1 Andar Oriental: 🗓️ *Atualizado 03/12/2026*\n📍*PointCellSP – Lista de Preços*\n🔴 ATENÇÃO:\n*Compras via Correios* (SEDEX/PAC) são por conta e risco do cliente.\n*Nota Fiscal:* Acrescenta 5% sobre o valor do produto.\n*Garantia:* Todos os produtos Apple lacrados, com 1 ano de garantia direto pela Apple.\n⚠️ *Problemas são tratados diretamente com a Apple, ok?*\n⸻⸻\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n••••••🎧 *Fones & Acessórios*••••••\n✅ GARMIN ⌚️⌚️⌚️⌚️\n\n⌚️RELOGIO GARMIN FORERUNNER 165 010-02863-AA GPS/BLUETOOTH \n✅⚫️PRETO  R$1200\n✅⚪️BRANCO R$ 1240\n--------------- \n\n💻 MacBook Air m5.  16/512gb.  13”.   \n✅silver   R$  8300\n✅midnght R$ 8300\n✅starliht R$ 8100R$\n\n📲iPad 11 128gb.  Wi-Fi.  \n✅silver 3050R$ \n✅azul  2950R$ \n✅pink  2950R$\n---------------\n🎧✅ AIRPODS PRO 3 R$ 1450 \n\n🎧✅AIRPODS 4 ANC  R$  880\n\n------------------\n\n⌚️✅APPLE WATCH ULTRA 4 PRETO\nR$ 5300\n\n⌚️APPLE WATCH S12 42 M\n✅space grey R$ 2600 \n✅bronze R$ 2750 \n\n⌚️APPLE WATCH S12 46M\n✅space grey  R$  3100\n✅light gold    R$ 2950\n\n⚫️✅AIRTAG   4 PACK\nR$  520\n\n••••••••••📲IPHONES📲••••••••••\n\n📲✅IPHONE DUO 256GB \n ✅NIGHT SKY   R$14600\n✅star R$ 14700\n\n📲✅iPhone duo 512 Gb \n.✅preto R$ 16000\n✅branco R$16000\n\n📲✅iPhone 18 pro 1 tera \n✅bordo  R$ 12100\n✅glacial R$ 12100\n\n📲iPhone 18 pro Max 1 terá.  13500R$\n✅Consulta às cores \n\n📲iPhone 18 pro Max 512 GB.  11500R$\n✅consulta as cores \n\n📲iphone 18 pro max 256 GB   \n✅preto  R$ 8380\n✅azul    R$ 8700\n✅silver  R$ 8700\n✅bordo R$8800\n\n📲iPhone 18 pro 256 Gb.   \n✅bordo R$ 8300\n\n📲iPhone 17 pro Max 256 GB \n✅silver 7850 R$\n✅azul 7650R$\n✅laranaj 7500R$\n\n📲iPhone 17 pro 256 Gb.  \n✅laranaja 6700R$\n\n~~~~~~~~~~~~~~~~~~~~~~~~\n•••🔌 *Carregadores & Cabos*🔌•••\n\n🔌•Tomada Tipo-C Original 100R$\n   Cabo Tipo-C para Tipo-C – 50R$\n   Cabo Tipo-C Padrão – 50R$\n    Cabo UsbC.   Padrão - 50 R$\n⸻\n📌 *Hoje só temos o que está na lista!*\nA \n💬 Obrigado e boas vendas!\n[03/12, 11:33] pointcellsp 1 Andar Oriental: 🗓️ *Atualizado 03/12/2026*\n📍*PointCellSP – Lista de Preços*\n🔴 ATENÇÃO:\n*Compras via Correios* (SEDEX/PAC) são por conta e risco do cliente.\n*Nota Fiscal:* Acrescenta 5% sobre o valor do produto.\n*Garantia:* Todos os produtos Apple lacrados, com 1 ano de garantia direto pela Apple.\n⚠️ *Problemas são tratados diretamente com a Apple, ok?*\n⸻⸻\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n••••••🎧 *Fones & Acessórios*••••••\n✅ GARMIN ⌚️⌚️⌚️⌚️\n\n⌚️RELOGIO GARMIN FORERUNNER 165 010-02863-AA GPS/BLUETOOTH \n✅⚫️PRETO  R$1200\n✅⚪️BRANCO R$ 1240\n--------------- \n\n💻 MacBook Air m5.  16/512gb.  13”.   \n✅silver   R$  8300\n✅midnght R$ 8300\n✅starliht R$ 8100R$\n\n📲iPad 11 128gb.  Wi-Fi.  \n✅silver 3050R$ \n✅azul  2950R$ \n✅pink  2950R$\n---------------\n🎧✅ AIRPODS PRO 3 R$ 1450 \n\n🎧✅AIRPODS 4 ANC  R$  880\n\n------------------\n\n⌚️✅APPLE WATCH ULTRA 4 PRETO\nR$ 5300\n\n⌚️APPLE WATCH S12 42 M\n✅space grey R$ 2600 \n✅bronze R$ 2750 \n\n⌚️APPLE WATCH S12 46M\n✅space grey  R$  3100\n✅light gold    R$ 2950\n\n⚫️✅AIRTAG   4 PACK\nR$  520\n\n••••••••••📲IPHONES📲••••••••••\n\n📲✅IPHONE DUO 256GB \n ✅NIGHT SKY   R$14600\n✅star R$ 14700\n\n📲✅iPhone duo 512 Gb \n.✅preto R$ 16000\n✅branco R$16000\n\n📲✅iPhone 18 pro 1 tera \n✅bordo  R$ 12100\n✅glacial R$ 12100\n\n📲iPhone 18 pro Max 1 terá.  13500R$\n✅Consulta às cores \n\n📲iPhone 18 pro Max 512 GB.  11500R$\n✅consulta as cores \n\n📲iphone 18 pro max 256 GB   \n✅preto  R$ 8380\n✅azul    R$ 8700\n✅silver  R$ 8700\n✅bordo R$8800\n\n📲iPhone 18 pro 256 Gb.   \n✅bordo R$ 8300\n\n📲iPhone 17 pro Max 256 GB \n✅silver 7850 R$\n✅azul 7650R$\n✅laranaj 7500R$\n\n📲iPhone 17 pro 256 Gb.  \n✅laranaja 7000R$\n\n~~~~~~~~~~~~~~~~~~~~~~~~\n•••🔌 *Carregadores & Cabos*🔌•••\n\n🔌•Tomada Tipo-C Original 100R$\n   Cabo Tipo-C para Tipo-C – 50R$\n   Cabo Tipo-C Padrão – 50R$\n    Cabo UsbC.   Padrão - 50 R$\n⸻\n📌 *Hoje só temos o que está na lista!*\nA \n💬 Obrigado e boas vendas!\n[03/12, 12:05] +961 70 386 595: ✌️✌️ remessa nova \n\n💻 MacBook Air m5.  16/512gb.  13”.   \n✅midnght R$ 7900\n✅azul        R$  7850\n✅starlght  R$ 7850\n✅silver   R$   7900\n[03/12, 12:10] +961 70 386 595: ✌️ remessa nova  \n\n📲iPad 11 128gb.  Wi-Fi.  \n✅silver 3000R$ \n✅azul  2900R$ \n✅pink  2900R$\n[03/12, 12:14] +961 70 386 595: ✅ GARMIN ⌚️⌚️⌚️⌚️\n\n⌚️RELOGIO GARMIN FORERUNNER 165 010-02863-AA GPS/BLUETOOTH \n✅⚫️PRETO  R$1200\n✅⚪️BRANCO R$ 1230\n[03/12, 12:38] +961 70 386 595: ✌️✌️\nremessa nova \n\n📲iphone 18 pro max 512 GB   🇺🇸\n✅glacial   R$ 10500\n✅preto   R$ 10500\n✅bordo   R$  10700\n[03/12, 12:39] +961 70 386 595: ✌️✌️\nremessa nova \n\n📲iphone 18 pro 256GB   🇺🇸\n✅glacial   R$ 8300\n✅bordo   R$  8300\n\n\n[03/12, 09:37] Eco Cell - Yasmim LN220: . 📅 Última atualização:  03/12/2026\n📦 XIAOMI • POCO • INFINIX • REALME • HOTWAV  • Samsung\n⚠️ ATENÇÃO: Xiaomi e Poco sem garantia.\n\n⬛️━━━━━━━━━━━━━━⬛️\n📲 HOTWAV \n⬛️━━━━━━━━━━━━━━⬛️\n \n🔹HOTWAV A17 PRO MAX 4/128GB 4G  \n💰 Atacado: R$700 | Varejo: R$670\n  🎨 • ⚫️ Preto   🔘Silver\n\n🔹HOTWAV A18 PRO MAX 6/128GB 4G  \n💰 Atacado: R$835 | Varejo: R$835\n  🎨 •    ⚫️PRETO.   🔵 Azul \n\n\n🔹HOTWAV A18 PRO MAX 6/256 GB 4G  \n💰 Atacado: R$1.000| Varejo: R$1.000\n  🎨 • 🔵 Azul\n\n🟦━━━━━━━━━━━━━━🟦\n📲 XIAOMI | REDMI\n🟦━━━━━━━━━━━━━━🟦\n\n🔹 REDMI A5 |  3/64GB\n💰 Atacado: R$740 | Varejo: R$740\n🎨  •⚫️ preto  \n\n\n🔹 REDMI A5 | 4/128GB\n💰 Atacado: R$825 | Varejo: R$825\n🎨  🟡 Dourado  🟢 Verde \n\n🔹 REDMI A7 PRO | 4/128GB\n💰 Atacado: R$820 | Varejo: R$820  \n🎨  •🔵Azul  ⚫️Preto \n\n 🔹REDMI Pad 2 | 8/256GB \n💰 Atacado: R$1.480 | Varejo: R$1.480\n🎨 •🟢 Verde  ⚫️ Preto \n\n🔹 REDMI 17 | 4/128GB\n💰 Atacado: R$1.020 | Varejo: R$1.020\n🎨 • 🔵Azul 🟣 Roxo\n\n REDMI 17 | 6/256GB\n💰 Atacado: R$1.320 | Varejo: R$1.320\n🎨 • 🔵Azul ⚫️ Preto \n\n🔹 REDMI 15  | 8/256 GB\n💰 Atacado : R$1.300 |.Varejo:R$1.300\n🎨 • ⚫️ Preto \n\n🔹 REDMI 15C | 4/128GB\n💰 Atacado : R$ 920 |. Varejo: R$920🎨 • 🟢 Verde  ⚫️ Preto\n\n🔹 REDMI 15C | 8/256GB (Exp. 16/256GB)🇨🇳\n💰 Atacado: R$ 800 | Varejo: R$800\n🎨  ⚫ Preto •🔵 Azul   • 🟢 Verde \n\n\n🔹 REDMI NOTE 17 | 4/128GB (4G)\n💰 Atacado: R$1.220 | Varejo: R$1.220\n🎨 •⚫️preto   🟢Verde 🟣 Roxo\n\n🔹 REDMI NOTE 17 | 8/256GB (4G)\n💰 Atacado: R$1.460 | Varejo: R$1.460\n🎨 •.🟣Roxo .🔵Azul\n\n🔹 REDMI NOTE 15  | 8/256GB (4G) \n💰 Atacado: R$1.475 | Varejo: R$1.475\n🎨 • ⚫️ Preto   🟣 Roxo \n\n🔹 REDMI NOTE 15 PRO | 8/512 GB (5G)\n💰 Atacado: R$2.120 | Varejo: R$2.120\n🎨   🟣 Roxo  🔵 Azul \n\n🔹 REDMI NOTE 15 PRO | 8/256GB (5G)\n💰 Atacado: R$1930 | Varejo: R$1.930\n🎨   ⚫️ preto  .\n\n🔹 REDMI NOTE 15 PRO plus |8/256GB (5G)\n💰 Atacado: R$2.140  | Varejo: R$2.140\n🎨    .🔵 Azul   ⚫️ Preto \n\n🔹 REDMI NOTE 17 PRO | 8/256 GB (5G | NFC)\n💰 Atacado: R$2.160 | Varejo: R$2.160\n🎨 • 🟠 Laranja \n\n\n🟨━━━━━━━━━━━━━━🟨\n📲 POCO\n🟨━━━━━━━━━━━━━━🟨\n\n🔹 POCO C71 | 4/64GB\n💰 Atacado : R$700 | Varejo: R$700 \n🎨 • ⚫️ preto 🔵 Azul  🟡 Dourado \n  \n🔹 POCO C71 | 4/128GB\n💰 Atacado : R$810 | Varejo: R$810  \n🎨 •⚫️Preto  🟡 dourado\n\n🔹 POCO C81 PRO 4/64GB\n💰 Atacado : R$720  | Varejo: R$720\n🎨 • ⚫ Preto   🟢 Verde \n\n🔹 POCO C81 PRO 4/128GB\n💰 Atacado : R$825 | Varejo: R$830\n🎨 • ⚫ Preto   🟡 Dourado \n\n\n🔹 POCO C81 PRO 4/256GB\n💰 Atacado : R$960 | Varejo: R$960\n🎨 •  🟢 Verde  ⚫️ Preto \n\n🔹 POCO C85  8/256GB\n💰 Atacado : R$1.150 | Varejo: R$1.150\n🎨 •  ⚫️ Preto \n\n\n🔹 POCO C95 pro 8/256GB\n💰 Atacado : R$1350 | Varejo: R$1350 \n🎨 • 🟢 Verde\n\n🔹 POCO M8 pro  12/512GB\n💰 Atacado : R$2.230 | Varejo: R$2.230\n🎨 •  ⚫️ Preto   🟢 Verde 🔘 Titanium\n\n🔹 POCO X8 | 8/256GB (5G | NFC)\n💰 Atacado: R$1980 | Varejo: R$1.980\n🎨  ⚫️ Preto   ⚪️ Branco \n\n🔹 POCO X8S | 8/256GB (5G | NFC)\n💰 Atacado: R$2.540 | Varejo: R$2.540\n🎨  ⚫️ Preto   \n\n🔹 POCO X8 PRO | 8/256GB (5G | NFC)\n💰 Atacado: R$2.570  | Varejo: R$2.570\n🎨 •⚫️ preto ⚪️ Branco \n\n\n🔹 POCO X8 PRO | 12/512GB (5G | NFC)\n💰 Atacado: R$2.780 | Varejo:R$2780\n🎨   ⚫️ preto  🟢Verde\n\n🔹 POCO X8 PRO MAX | 12/512GB (5G | NFC)\n💰 Atacado: R$3.550 | Varejo: R$3.550\n🎨   ⚫️ preto  •🔵Azul   \n\n\n🟩━━━━━━━━━━━━━━🟩\n📲 REALME\n🟩━━━━━━━━━━━━━━🟩\n🛡️ 1 ano de garantia direto com o fabricante\n\n🔹 REALME NOTE 60X | 4/128GB (4G)\n💰 Atacado: R$830 | Varejo: R$830  \n🎨 • ⚫ Preto  • 🟢 Verde\n\n\nREALME NOTE 80  | 4/128 GB (4G)\n💰 Atacado: R$940 | Varejo: R$940\n🎨 • ⚫ Preto  • 🔵 Azul\n\n🔹 REALME C100i | 4/128GB (NFC)\n💰 Atacado: R$990 | Varejo: R$990  \n🎨  •🩶 Cinza\n\n🔹 REALME C100x | 4/128GB (NFC)\n💰 Atacado: R$1.100 | Varejo: R$1.100\n🎨  •🔵Azul  .🟡 Dourado\n\n🔹 REALME C100x | 8/256GB (NFC)\n💰 Atacado: R$1.320 | Varejo: R$1.320\n🎨  •🔵Azul  .🟡 Dourado\n\n🔹 REALME C85  | 8/256GB (4G)\n💰 Atacado: R$1.460 | Varejo: R$1.460\n🎨 •⚫️Preto  •🔵 Azul \n\n🔹 REALME C85 Pro  | 8/256GB (4G)\n💰 Atacado: R$1.580 | Varejo: R$1.580\n🎨 •🟣 Roxo •🟢 Verde \n\n🔹 REALME P4 POWER  | 12/512GB (5G)\n💰 Atacado: R$2.990 | Varejo: R$2.990\n🎨 •🟠 Laranja. 🤍Silver \n\n⬛️━━━━━━━━━━━━━━⬛️\n📲 Samsung\n⬛️━━━━━━━━━━━━━━⬛️\n  🔹S26 Ultra caixa Slim  | 12/512GB \n    💰 Atacado: R$7100 | Varejo: R$7100\n🎨 • ⚫️ Preto  ⚪️ Branco . 🟣 Roxo 🔵 Azul  \n━━━━━━━━━━━━━━━━━━\n⚠️ INFORMAÇÕES IMPORTANTES\n\n❌ Não nos responsabilizamos por extravios.\n❌ Não trabalhamos com devoluções.\n❌ Xiaomi e Poco sem garantia.\n❌ Não emitimos nota fiscal.\n❌ Realme e Infinix possuem garantia do fabricante.\n[03/12, 10:53] Eco Cell - Yasmim LN220: 📅03/12/2026\n‏🍎 IPHONES SEMINOVOS • IMPORTADOS A+\n✨ Aparelhos selecionados e revisados\n🇺🇸 iPhones americanos premium\n🔋 Saúde da bateria mínima 90 % 85%+\n🛡 Garantia de assistência técnica\n🍎 Opções com Garantia Apple disponíveis\n⚠️ APERTE EM “LER MAIS” PARA VER A LISTA COMPLETA\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 12 Pro • 256GB\n🛡 Garantia: 60 Dias 🇺🇸 • 🔋85%+ \n💙Azul  — R$ 1.820\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 13  • 128GB 🚨🚨\n🛡 Garantia: 60 Dias 🇺🇸 • 🔋85%+ \n🖤 Preto — R$ 1.660\n💙Azul  — R$ 1.660\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 13 Pro • 128GB 🚨🚨\n🛡 Garantia: 60 Dias 🇺🇸 • 🔋85%+ \n💙Azul  — R$ 2.270\n💚 Verde  — R$ 2.270\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 13 Pro Max • 128GB 🚨🚨\n🛡 Garantia: 60 Dias 🇺🇸 • 🔋85%+ \n💚 Verde  — R$ 2.700\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 14 • 128GB🚨🚨\n🛡 Garantia: 60 dias  🇺🇸 A+ • 🔋85%+\n🖤 Preto — R$ 1.890\n💜 Lilás — R$ 1.890\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 14 Pro • 128GB 🚨🚨\n🛡 Garantia: 60 dias 🇺🇸 A+ • 🔋85%+\n🖤 Preto — R$ 2.690\n\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 14 Pro • 256 GB 🚨🚨\n🛡 Garantia: 60 dias 🇺🇸 A+ • 🔋85%+\n🖤 Preto — R$ 2.785\n💜 Roxo — R$ 2.785\n━━━━━━━━━━━━━━━━━━\n\n📱 iPhone 14 Pro Max • 128GB🚨🚨\n🛡 Garantia: 60 dias A+ • 🔋85%+\n🖤 Preto — R$ 3.090\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 14 Pro Max • 256GB 🚨🚨\n🛡 Garantia: 60 dias A+ • 🔋85%+\n💜 Roxo — R$ 3.290\n🖤 Preto — R$ 3.290\n━━━━━━━━━━━━━━━━━━\n\n📱 iPhone 15 Plus . 128GB 🚨🚨\n🛡 Garantia: 60 dias• 🔋85%\n💰R$2.050\n🖤preto\n\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 15 Pro  • 256GB 🚨🚨\n🛡 Garantia: 60 dias🇺🇸 A+ • 🔋85%+\n🖤 Preto — R$ 3.370\n💙 Azul — R$ 3.370\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 15 Pro Max • 256GB 🚨🚨\n🛡 Garantia: 60 dias🇺🇸 A+ • 🔋85%+\n🖤 Preto — R$ 3.800\n💙 Azul — R$ 3.800\n🤍 Branco — R$3.800\n🩶 Natural — R$3.800\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 16 • 128GB 🚨🚨\n🛡 Garantia:60 dias🇺🇸 A+ • 🔋90%+\n🖤 Preto — R$ 3.490\n━━━━━━━━━━━━━━━━━━\n📱 iPhone 16 Plus • 128GB\n🛡 Garantia: 60 dias 🇺🇸• 🔋85%\n🖤 Preto — R$ 3.000🚨🚨\n━━━━━━━━━━━━━━━━━━\n📲iPhone 16 pro 128gb \n🛡️ Garantia: 60 dias 🇺🇸 • 🔋85% pra cima   \n🖤 Preto\n🤍 Branco \n🩶 Natural \n💛 Desert \n💰R$3.800\n\n━━━━━━━━━━━━━━━━━━\n━━━━━━━━━━━━━━━━━━\n📱 IPHONES COM AVARIAS E MENSAGENS  🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨🚨\n🛠️ Garantia de 60 dias \n\n📱 iPhone 14 128GB — R$ 1.530 🖤💙🤍💜\n📱 iPhone 15 Plus 128GB — R$ 2.150🖤🩷\n📱 iPhone 16 Plus 128GB — R$ 2.950 🖤\n📱 iPhone 16 Pro max 256GB - R$ 4.000\n💛🩶\n📱 iPhone 13 128 GB—R$ 1.500 🩷\n📱 iPhone 13 pro 256GB—R$2.200 🤍\n\n━━━━━━━━━━━━━━━━━━\n🛡 TERMOS DA GARANTIA\n✅ Garantia de assistência\n✅ Cobertura para sistema e placa\n✅ Assistência técnica especializada\n✅ Garantia válida com selo intacto\n✅ Prazo de análise e reparo: até 7 dias úteis\n❌ Não cobre:\n• Quedas e impactos\n• Água ou umidade\n• Oxidação\n• Mau uso\n• Atualização incorreta\n• Bateria 🔋\n⚠️ A violação ou ausência do selo implica perda da garantia\n━━━━━━━━━━━━━━━━━━\n🇺🇸 iPhones Americanos A+\n🛡 GARANTIAS de 30 a 90 dias\n🇦🇪 iPhones Dubai (LL/A)\n🛡 GARANTIAS de 30 dias\n⚠️ Aparelhos com mensagem\n• Garantia de 30 dias\n• Sem selo = sem garantia\n• Não cobre água, quedas ou atualização incorreta\n[03/12, 12:21] Eco Cell - Yasmim LN220: ━━━━━━━━━━━━━━━━━━\n📱 INFINITY MOBILE | IPHONES LACRADOS 📱\n━━━━━━━━━━━━━━━━━━\n\n⚠️ 1 ANO DE GARANTIA APPLE\n\n📲 IPHONE DUO 2 TB\n🖤 Night Sky | 🤍 Silver\n💰 R$ 24.500\n\n📲 IPHONE DUO 512 GB\n🖤 Night Sky | 🤍 Silver\n💰 R$ 15.400\n\n📲 IPHONE DUO 256 GB\n🖤 Night Sky — R$ 14.300\n🤍 Silver — R$ 14.750\n\n📲 IPHONE 18 PRO MAX 1 TB\n🩵 Azul — R$ 13.000\n🍒 Burgundy — R$ 13.450\n🤍 Silver — R$ 13.850\n\n📲 IPHONE 18 PRO MAX 512 GB\n🩵 Azul | ⚫ Preto — R$ 10.600\n🍒 Burgundy | 🤍 Silver — R$ 10.750\n\n📲 IPHONE 18 PRO MAX 256 GB\n⚫ Preto — R$ 8.400\n🩵 Azul — R$ 8.700\n🤍 Silver — R$ 8.750\n🍒 Burgundy — R$ 8.850\n\n📲 IPHONE 18 PRO 512 GB\n🩵 Azul — R$ 9.650\n🍒 Burgundy | 🤍 Silver — R$ 9.900\n\n📲 IPHONE 18 PRO 256 GB\n⚫ Preto — R$ 8.250\n🤍 Silver | 🩵 Azul | 🍒 Burgundy — R$ 8.350\n\n📲 IPHONE 17 PRO MAX 1 TB 🇧🇷\n🤍 Silver — R$ 10.850\n\n📲 IPHONE 17 PRO MAX 512 GB\n🟠 Laranja — R$ 8.300\n🩵 Azul — R$ 8.650\n🤍 Silver — R$ 8.800\n\n📲 IPHONE 17 PRO MAX 256 GB\n🟠 Laranja — R$ 7.550\n🩵 Azul — R$ 7.650\n🤍 Branco — R$ 7.800\n\n📲 IPHONE 17 PRO 512 GB\n🟠 Laranja — R$ 8.600\n🩵 Azul | 🤍 Silver — R$ 8.800\n\n📲 IPHONE 17 PRO 256 GB\n🟠 Laranja — R$ 7.250\n🩵 Azul — R$ 7.650\n🤍 Silver — R$ 7.750\n\n📲 IPHONE 17 AIR 256 GB\n⚫ Preto — R$ 5.600 ⚠️ confirmar valor\n\n📲 IPHONE 17 256 GB\n🩵 Azul | ⚫ Preto | 💜 Lavanda | 🤍 Branco\n💰 R$ 5.450\n\n📲 IPHONE 16E 128 GB\n🤍 Branco — R$ 3.600\n\n📲 IPHONE 16 PLUS 128 GB\n🩷 Rosa | ⚫ Preto | 🤍 Branco | 🩵 Azul | 💚 Verde\n💰 R$ 5.700\n\n📲 IPHONE 16 128 GB\n🩷 Rosa — R$ 4.550\n⚫ Preto | 🤍 Branco — R$ 4.500\n🩵 Azul | 💚 Verde — R$ 4.350\n\n📲 IPHONE 15 128 GB\n⚫ Preto | 🩵 Azul\n💰 R$ 3.700\n\n━━━━━━━━━━━━━━━━━━\n📱 IPHONES LACRADOS CPO 📱\n━━━━━━━━━━━━━━━━━━\n\n📲 IPHONE 16 128 GB\n🩷 Rosa | 🤍 Branco\n💰 R$ 4.350\n\n📲 IPHONE 15 PRO MAX 256 GB\n⚫ Preto\n💰 R$ 5.300\n\n📲 IPHONE 15 256 GB\n⚫ Preto | 💚 Verde | 🩵 Azul\n💰 R$ 4.100\n\n📲 IPHONE 13 128 GB\n⚫ Preto\n💰 R$ 3.000\n\n━━━━━━━━━━━━━━━━━━\n✨ INFINITY MOBILE\n📲 Consulte disponibilidade antes de fechar seu pedido!\n━━━━━━━━━━━━━━━━━━\n\n\n[03/12, 09:21] +961 81 947 851: 🔥 OFERTA IMPERDÍVEL NA MAHER CELL! 🔥\n\n⚡ Carregador Apple USB-C 20W  COM NFC ORIGINAL 🍎\n\n💰 VAREJO: R$ 95,00 CADA\n📦 ATACADO: R$ 735,00 Caixa fechada com 10 unidades!( 73,50 cada fonte)\n\n✅ Produto original\n🛡️ 1 ANO DE GARANTIA!\n\n🔥 Aproveite essa oferta!\n\n❤️ MAHER CELL – Atacado e Varejo!\n[03/12, 09:29] +55 11 98158-3372: Mr. 1/2.    Orj\n\n*🌹APARELHOS  XIOAMI  🌹*\n*APARELHOS SEM GARANTIA* \n*Apertem mais para ver a lista de REALME*\n            🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀\n                 🔥🔥🔥🔥🔥🔥🔥🔥\n                      🌹🌹🌹🌹🌹🌹\n                           🚀🚀🚀🚀\n                              🔥🔥🔥\n                                 🌹🌹\n                                   🌹 \n🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹\n\n━ ━━━━━━━━━━━━━━\n              ⌚ GARMIN ⌚\n━━━━━━━━━━━━━━━\n\n⌚ FORERUNNER 165 AMOLED\n\n⬛ Preto/Cinza — $1.350\n\n━━━━━━━━━━━━━━━\n🔥 HOTWAV 🔥\n━━━━━━━━━━━━━━━\n\n☎️ A17 PM 4/128\n\n🟣 Burgundy — $699\n\n☎️ A18 PRO MAX 6/128\n\n🟣 Burgundy — $890\n⬛ Preto — $890\n🔵 Azul — $890\n🟠 Laranja — $890\n⬜ Silver — $890\n\n☎️ A18 PRO MAX 6/256\n\n🔵 Azul — $1.030\n\n━━━━━━━━━━━━━━━\n🔥 iPhone RÉPLICA 🔥\n━━━━━━━━━━━━━━━\n\n☎️ iPhone 18 PMX 256\n\n🟦 Azul — $1.280\n🟪 Roxo — $1.280\n\n━━━━━━━━━━━━━━━\n🔥 OUKITEL 🔥\n━━━━━━━━━━━━━━━\n\n☎️ C18 PRO MAX 6/256\n\n⬛ Preto — $890\n\n━━━━━━━━━━━━━━━\n🔥 GO MI 🔥\n━━━━━━━━━━━━━━━\n\n☎️ GO-17 4/64\n\n⬛ Preto — $550\n⬜ Cinza — $550\n🟠 Laranja — $550\n🩶 Titanium — $550\n\n☎️ GO-17 PLUS 6/128\n\n🩶 Titanium — $670\n⬛ Cinza — $670\n\n☎️ GO-25 4/64\n\n🔵 Azul — $580\n🟡 Gold — $580\n⬜ Silver — $580\n\n━━━━━━━━━━━━━━━\n🔥 REALME 🔥\n━━━━━━━━━━━━━━━\n\n☎️ 60X 4/128\n\n⬛ Preto — $870\n🟢 Verde — $870\n\n☎️ P4 LITE 4/128\n\n⬜ Cinza — $1.070\n\n☎️ REALME C85 8/256\n\n🔵 Azul — $1.499\n\n☎️ C100X 8/256\n\n🟡 Dourado — $1.450\n\n☎️ NOTE 80 4/128\n\n⬛ Preto — $980\n🔵 Azul — $980\n\n━━━━━━━━━━━━━━━\n🔥 XIAOMI 🔥\n━━━━━━━━━━━━━━━\n\n📱 A SERIES\n\n☎️ A5 4/128\n\n🟢 Verde — $865\n🟡 Dourado — $865\n\n☎️ A7 PRO 4/64\n\n⬛ Preto — $680\n🔵 Azul — $730\n🟢 Verde — $730\n\n☎️ A7 PRO 4/128\n\n⬛ Preto — $860\n🔵 Azul — $860\n🟢 Verde — $860\n\n📱 C SERIES\n\n☎️ POCO C71 4/64\n\n⬛ Preto — $680\n🔵 Azul — $740\n🟡 Dourado — $740\n\n☎️ POCO C71 4/128\n\n⬛ Preto — $850\n🔵 Azul — $850\n🟡 Dourado — $850\n\n☎️ POCO C81 PRO 4/64\n\n⬛ Preto — $760\n🟢 Verde — $760\n🟡 Dourado — $760\n\n☎️ POCO C81 PRO 4/128\n\n⬛ Preto — $880\n🟢 Verde — $880\n\n☎️ POCO C81 PRO 4/256\n\n⬛ Preto — $999\n\n☎️ POCO C85 6/128\n\n⬛ Preto — $1.030\n\n☎️ POCO C85 8/256\n\n⬛ Preto — $1.199\n\n📱 M SERIES\n\n☎️ M7 PRO 5G 6/128\n\n🟢 Verde — $950\n◼️ Cinza — $950\n\n☎️ POCO M8 PRO 5G 12/512\n\n⬛ Preto — $2.280\n🟢 Verde — $2.280\n⬜ Titan — $2.280\n\n📱 15 SERIES\n\n☎️ 15C 4/128\n\n⬛ Preto — $1.050\n🟢 Verde — $1.050\n\n☎️ NOTE 15 PRO+ 5G 8/256\n\n⬛ Preto — $2.180\n🔵 Azul — $2.180\n\n📱 X SERIES\n\n☎️ X8 8/256\n\n⬜ Branco — $2.060\n\n☎️ X8S 8/256\n\n⬛ Preto — $2.590\n⬜ Branco — $2.590\n🔵 Azul — $2.590\n\n☎️ X8 PRO 12/512\n\n⬛ Preto — $2.870\n🟢 Verde — $2.840\n🟨 Amarelo — $2.840\n\n📱 F SERIES\n\n☎️ F9 PRO 12/256\n\n⬛ Preto — $4.450\n🟢 Verde — $4.450\n\n📱 17 SERIES\n\n☎️ REDMI 17 4/128\n\n🔵 Azul — $1.080\n🟪 Roxo — $1.080\n\n☎️ REDMI 17 6/256\n\n🟦 Azul — $1.380\n⬛ Preto — $1.380\n\n☎️ NOTE 17 4/128\n\n⬛ Preto — $1.250\n🟢 Verde — $1.250\n🟣 Roxo — $1.250\n\n☎️ NOTE 17 6/128\n\n⬛ Preto — $1.280\n🟢 Verde — $1.280\n\n☎️ NOTE 17 5G 6/128\n\n🟣 Roxo — $1.399\n\n☎️ NOTE 17 4G 8/256\n\n🔵 Azul — $1.499\n🟣 Roxo — $1.499\n\n☎️ 11T PRO 8/256\n\n🩶 Cinza — $2.090\n\n━━━━━━━━━━━━━━━\n📱 TABLETS\n━━━━━━━━━━━━━━━\n\n☎️ REDMI PAD 2 4/64 (9.7”)\n\n⬜ Cinza — $920\n\n☎️ REDMI PAD 2 4/128\n\n🟢 Verde — $1.220\n\n☎️ REDMI PAD 2 4/256\n\n🟢 Verde — $1.420\n\nhttps://chat.whatsapp.com/LcamwVmp9sPDxrAKcbCtd9\n.\nhttps://chat.whatsapp.com/J4I5voEsdvJ0ljT1Wvbdql\n.\nhttps://chat.whatsapp.com/JAZBJu0yFHQ9EKeBlqeXfi\n\n\nAgradecemos pela colaboração e confiança. Recebam nosso carinho e nosso muito obrigado! 🌹\n\n            🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹🌹\n                    ———————————\n🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀\n               🔥🔥🔥🔥🔥🔥🔥🔥🔥\n\t◦\n[03/12, 09:40] +55 11 98158-3372: Mr. 1/2.   Lcr\n╭━━━━━━━━━━━━━━━━━━━━━━╮\n📱🍎  MAHER CELL🍎📱\nLISTA ATUALIZADA\n╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n🔒 IPHONES LACRADOS\n💰 PREÇOS DE ATACADO\n\n━━━━━━━━━━━━━━━━━━━━━━\n🔥 LINHA iPHONE 18\n━━━━━━━━━━━━━━━━━━━━━━\n\nIPHONE DUO 256\n\nNIGH SKY.        15350,00\nSTAR WHITE .  15350,00\n\nIPHONE DUO 512\n\nNIGH SKY.        16799,00\nSTAR WHITE .  16799,00\n\n📱 18 PRO MAX 512GB\n\n🔷 Glacier — R$10755\n⚪ Silver — R$ 10799\n⚫ Preto — R$ 10750\n🍇 Burgundy — R$ 10755\n\n\n📱 18 PRO MAX 256GB\n🔷 Glacier — R$ 8750\n⚪ Silver — R$ 8750\n⚫ Preto — R$ 8450\n🍇 Burgundy — R$ 8900\n\n📱 18 PRO 256GB\n🔷 Glacier — R$ 8350\n⚪ Silver — R$ 8350\n⚫ Preto — R$ 8350\n🍇 Burgundy — R$ 8350\n\n━━━━━━━━━━━━━━━━━━━━━━\n🔥 LINHA iPHONE 17\n━━━━━━━━━━━━━━━━━━━━━━\n\n📱 17 PRO MAX 512GB\n🟠 Laranja — R$ 9450\n⚪ Silver — R$ 9450\n🔵 Azul — R$ 9450\n\n📱 17 PRO MAX 256GB \n🔵 Azul — R$ 7750\n🟠 Laranja — R$ 7550.  \n⚪ Silver — R$ 7950\n\n📱 17 PRO 256GB\n🟠 Laranja — R$7699\n🔵 Azul — R$ 8100\n\n📱 17 256GB\n🟢 Verde — R$ 5.540\n🔵 Azul — R$ 5.540\n⚫ Preto — R$ 5.550\n⚪ Branco — R$ 5.550\n🟣 Lavanda — R$ 5550\n\n━━━━━━━━━━━━━━━━━━━━━━\n✨ LINHA iPHONE 16\n━━━━━━━━━━━━━━━━━━━━━━\n\n📱 16 128GB\n⚪ Branco — R$ 4.449\n⚫ Preto — R$ 4.449\n🌸 Rosa — R$ 4.599\n🟢 Verde — R$ 4.450\n🔵 Azul — R$ 4.450\n\n━━━━━━━━━━━━━━━━━━━━━━\n✨ LINHA iPHONE 15\n━━━━━━━━━━━━━━━━━━━━━━\n\n📱 15 128GB\n🔵 Azul — R$ 3890\n⬛️ preto — R$ 3840\n🩷 Rosa — R$ 4150\n\nIPHONE 15 256\n\n🩷 Rosa — R$ 4750\n\n━━━━━━━━━━━━━━━━━━━━━━\n━━━━━━━━━━━━━━━━━━━━━━\n\nhttps://chat.whatsapp.com/J4I5voEsdvJ0ljT1Wvbdql\n\nhttps://chat.whatsapp.com/LcamwVmp9sPDxrAKcbCtd9\n\nhttps://chat.whatsapp.com/JAZBJu0yFHQ9EKeBlqeXfi\n\n\n━━━━━━━━━━━━━━━━━━━━━━\n📦 ESTOQUE SUJEITO À DISPONIBILIDADE\n💰 PREÇOS ATUALIZADOS\n📱 \n━━━━━━━━━━━━━━━━━━━━━━\n[03/12, 09:50] +55 11 98158-3372: Mr 1/2.   Swo\n\n🌹✨ Lista de preços atualizada!🌹\n\nConfira abaixo nossa lista de preços dos iPhones disponíveis.\n\n✅ Produtos de qualidade\n✅ Melhores preços\n✅ Atendimento com confiança\n\nAgradecemos pela preferência e estamos à disposição! 🤝🌹\n IPHONE SWAP\n\n🚨Garantia 30 dias pela loja , sem selo sem garantia 🚨\n\nNAO TROCAMOS , SO ASSISTÊNCIA\n\n📞12 128🇦🇪🔋85 /100%\n\n❄️Branco           💸1399,00$\n❄️Azul.               💸1399,00$\n❄️PRETO.          💸1399,00$\n❄️LILAS             💸1440,00$\n\n📞12 pro 128 🇨🇳🔋 %100\n\n❄️Branco      💸1725,00$\n❄️Gold          💸1725,00$\n❄️Azul          💸1725,00$\n❄️preto         💸1725,00$\n\n📞12 pro 128 🇦🇪Dubai 80/100%\n\n❄️preto.          💸1735,00$\n❄️Gold             💸1735,00$\n❄️Azul             💸1735,00$\n❄️Branco         💸1745,00$\n\n📞12 pro 128 🇺🇸85 pra cima\n\n❄️Branco      💸1749,00$\n❄️Gold          💸1749,00$\n❄️Azul           💸1749,00$\n❄️preto         💸1749,00$\n\n📞12 pro 256 🇦🇪Dubai 85/100%\n\n❄️Branco      💸1890,00$\n❄️Gold          💸1890,00$\n❄️Azul          💸1890,00$\n❄️preto         💸1890,00$\n\n📞12 pm 256🇺🇸85 / %100\n\n❄️Branco     💸2340,00$\n❄️Preto        💸2340,00$\n❄️Azul          💸2340,00$\n\n📞12 pro max 128 🇨🇳🔋%100\n\n❄️Azul        💸1980,00$\n❄️Branco     💸1980,00$\n❄️Gold        💸1980,00$\n❄️Preto       💸1980,00$\n\n📞12 pro max 128 Dubai 🔋85 pra cima\n\n❄️Branco      💸1975,00$\n❄️Azul.       💸1975,00$\n❄️Gold        💸1975,00$\n❄️Preto       💸2099,00$\n\n📞12 pro max 128 🔋85 % pra cima\n\n❄️Azul        💸2069,00$\n❄️Branco      💸2069,00$\n❄️Gold        💸2069,00$\n❄️preto       💸2069,00$\n\n📞13 128 🇨🇳🔋100%\n\n❄️Branco      💸1880,00$\n❄️Rosa        💸1880,00$\n❄️Azul        💸1880,00$\n❄️preto       💸1880,00$\n\n📞13 128 Dubai 🇦🇪🔋85 /100%\n\n❄️Branco      💸1699,00$\n❄️Rosa        💸1699,00$\n❄️Azul        💸1699,00$\n❄️vermelho   💸1699,00$\n❄️preto       💸1699,00$\n\n📞13 256 Dubai 🇦🇪🔋85 /100%\n\n❄️Branco      💸2045,00$\n❄️preto       💸2045,00$\n\n📞13 pro 128 🇨🇳 🔋100% 🔥🔥🔥\n\n❄️Azul             💸2349,00$\n❄️Gold             💸2349,00$\n❄️preto            💸2349,00$\n❄️Branco           💸2349,00$\n\n📞13 pro 128 Dubai 🇦🇪🔋85 /100%\n\n❄️preto            💸2299,00$\n❄️Gold             💸2360,00$\n❄️verde            💸2360,00$\n❄️Branco           💸2380,00$\n\n📞13 pro 128 🇺🇸🔋85 /100% pra cima\n\n❄️Preto             💸2299,00$\n❄️Azul               💸2399,00$\n❄️Gold               💸2390,00$\n❄️Branco           💸2390,00$\n\n📞13 pro 256 🔋🇺🇸\n\n❄️Azul                💸2479,00$\n❄️preto              💸2479,00$\n❄️Branco           💸2489,00$\n❄️Gold               💸2490,00$\n\n📞13 pro max 128 🇨🇳🔋100%\n\n❄️Branco           💸2720,00$\n❄️Gold                💸2720,00$\n❄️Azul                💸2720,00$\n❄️Preto               💸2720,00$\n\n📞13 pro max 128 🇦🇪🔋85 /100%\n\n❄️Azul                 💸2749,00$\n❄️Gold                💸2749,00$\n❄️Branco            💸2749,00$\n❄️Preto               💸2649,00$\n\n📞13 pro max 128 🇺🇸🔋85 grade A+\n\n❄️preto                💸2599,00$\n❄️Gold                💸2759,00$\n❄️Azul                 💸2759,00$\n❄️Branco           💸2759,00$\n\n📞13 pro max 256 🇨🇳🔋100%\n\n❄️Gold               💸2999,00$\n❄️Branco           💸2999,00$\n❄️preto              💸2999,00$\n❄️Azul                💸2999,00$\n\n📞13 pro max 256 Dubai 🇺🇸🔋85 /100%\n\n❄️preti                💸2830,00$\n❄️Branco           💸2950,00$\n❄️Gold               💸2950,00$\n❄️Gold                💸2950,00$\n\n📞14 128 🇨🇳🔋100%\n\n❄️Branco           💸1980,00$\n❄️Preto            💸1980,00$\n❄️Azul             💸1980,00$\n❄️Lilás            💸1980,00$\n\n📞14 128 Dubai 🇦🇪🔋85 /100%\n\n❄️preto            💸1939,00$\n❄️Branco           💸1939,00$\n❄️Azul             💸1939,00$\n❄️Lilás            💸1939,00$\n\n📞14 128 🇺🇸🔋85 pra cima\n\n❄️preto               💸1899,00$\n❄️Branco            💸1899,00$\n❄️Azul                 💸1899,00$\n❄️Lilás                 💸1939,00$\n❄️Vermelho         💸1939,00$\n\n📞14 256 🇺🇸🔋85/100 com msg\n\n❄️Branco            💸2250,00$\n❄️lilás                  💸2250,00$\n\n📞14 plus 128 🇺🇸🔋85 /100%\n\n❄️Branco           💸2169,00$\n❄️preto               💸2169,00$\n❄️Lilás                💸2169,00$\n\n📞14 pro 128 🇨🇳🔋%100\n\n❄️Roxo          💸2799,00$\n❄️Preto          💸2799,00$\n❄️Branco       💸2799,00$\n❄️Gold           💸2799,00$\n\n📞14 pro 128 Dubai 🇦🇪🔋85 /100%\n\n❄️Roxo            💸2729,00$\n❄️Preto           💸2739,00$\n❄️Branco        💸2739,00$\n❄️Gold            💸2749,00$\n\n📞14 pro 128 🇺🇸🔋85 pra cima%100%\n\n❄️Roxo           💸2650,00$\n❄️Branco       💸2650,00$\n❄️preto           💸2650,00$\n❄️Gold            💸2650,00$\n\n📞14 pro 256 🇺🇸🔋85 pra cima\n\n❄️preto          💸2940,00$\n❄️Roxo           💸2940,00$\n❄️Branco       💸2940,00$\n❄️Gold           💸2940,00$\n\n📞14 pro max 128 🇨🇳🔋%100\n\n❄️Roxo           💸2840,00$\n❄️preto          💸2840,00$\n❄️Branco       💸2840,00$\n❄️Gold           💸2840,00$\n\n📞14 pro max 128 Dubai 🇺🇸🔋85 /100%\n\n❄️Roxo           💸3199,00$\n❄️preto          💸3199,00$\n❄️Branco       💸3199,00$\n❄️Gold            💸3199,00$\n\n📞14 pro max 256 🇨🇳🔋%100\n\n❄️Roxo           💸3099,00$\n❄️Branco       💸3099,00$\n❄️Gold           💸3099,00$\n❄️preto          💸3099,00$\n\n📞14 pro max 256 Dubai 🇺🇸🔋85 /100%\n\n❄️Roxo           💸3399,00$\n❄️Branco       💸3399,00$\n❄️Gold           💸3399,00$\n❄️preto          💸3399,00$\n\n📞15 128 🇨🇳🔋100%\n\n❄️preto            💸2630,00$\n❄️Rosa            💸2630,00$\n❄️azul              💸2680,00$\n❄️verde           💸2590,00$\n❄️Amarelo      💸2590,00$\n\n📞15 128 🇦🇪🔋85 /100%\n\n❄️azul         💸2689,00$\n❄️Rosa         💸2689,00$\n\n📞15 128 🇺🇸🔋85 pra cima\n\n❄️preto          💸2639,00$\n❄️Rosa          💸2680,00$\n❄️azul           💸2639,00$\n❄️verde         💸2639,00$\n\n📞15 plus 128 🇺🇸🔋85 pra cima\n\n❄️preto        💸2695,00$\n❄️azul          💸2695,00$\n\n\n📞15 pro 128 🇨🇳(LL)🔋100%\n\n❄️Preto          💸3390,00$\n❄️Azul            💸3390,00$\n❄️Branco       💸3390,00$\n❄️Natural      💸3390,00$\n\n📞15 pro 128 🇦🇪🔋85 /100%\n\n❄️Natural      💸3390,00$\n❄️Azul            💸3390,00$\n❄️Branco       💸3390,00$\n❄️preto           💸3390,00$\n\n📞15 pro 128 🇺🇸🔋85 pra cima\n\n❄️Preto          💸3330,00$\n❄️Azul            💸3330,00$\n❄️Branco       💸3330,00$\n❄️Natural      💸3330,00$\n\n📞15 pro 256 🇨🇳🔋100%\n\n❄️Preto          💸3490,00$\n❄️Azul            💸3490,00$\n❄️Branco       💸3490,00$\n❄️Natural      💸3490,00$\n\n📞15 pro 256 🇺🇸🔋85 pra cima\n\n❄️preto          💸3589,00$\n❄️Azul            💸3589,00$\n❄️Branco       💸3590,00$\n❄️Natural      💸3590,00$\n\n📞15 pro 512 🇺🇸🔋85 pra cima\n\n❄️Preto          💸3690,00$\n❄️Azul            💸3690,00$\n❄️Branco       💸3690,00$\n❄️Natural      💸3690,00$\n\n📞15 pro max 256 🇨🇳🔋100%\n\n❄️Natural      💸3699,00$\n❄️Azul           💸3799,00$\n❄️Branco       💸3799,00$\n❄️preto          💸3799,00$\n\n📞15 pro max 256 🇦🇪🔋85 /100%\n\n❄️Natural      💸3770,00$\n❄️Azul            💸3770,00$\n❄️Branco       💸3770,00$\n❄️preto          💸3770,00$\n\n📞15 pro max 256 🇺🇸🔋85/100% pra cima\n\n❄️Azul            💸3850,00$\n❄️preto          💸3850,00$\n❄️Branco       💸3850,00$\n❄️Natural      💸3850,00$\n\n📞15 pro max 512 🇺🇸🔋85/100% pra cima\n\n❄️azul          💸4150,00$\n❄️Branco       💸4299,00$\n❄️Natural      💸4299,00$\n\n📞16 128 🇨🇳100%\n\n❄️preto        💸3440,00$\n❄️Rosa         💸3650,00$❌\n❄️azul          💸3440,00$\n❄️verde        💸3440,00$\n\n📞16 128 🇺🇸\n\n❄️preto           💸3699,00$\n❄️Rosa           💸3749,00$\n❄️azul            💸3699,00$\n❄️branco       💸3699,00$\n\n📞16. Plus 128 🇺🇸\n\n❄️preto           💸3569,00$\n❄️azul            💸3569,00$\n\n📞16 pro 128 🇺🇸\n\n❄️preto         💸4350,00$\n❄️Desert       💸4350,00$\n❄️Branco       💸4350,00$\n❄️Natural      💸4350,00$\n\n📞16 pro 256 🇺🇸\n\n❄️preto         💸4640,00$\n❄️Desert       💸4640,00$\n❄️Branco       💸4640,00$\n❄️Natural      💸4640,00$\n\n📞16 pro Max 256 🇦🇪85/100🔋\n\n❄️Desert         💸4799,00$\n❄️preto            💸4799,00$\n❄️Natural        💸4799,00$\n❄️Branco         💸4799,00$\n\n📞16 pro Max 256 🇺🇸\n\n❄️Desert       💸4850,00$\n❄️branco       💸4850,00$\n❄️Desert       💸4850,00$\n❄️natural      💸4850,00$\n\n📞16 pro Max 256 🇺🇸 GRADE A+\n\n❄️Desert       💸5110,00$\n❄️branco       💸5110,00$\n❄️Preto          💸5110,00$\n❄️natural      💸5110,00$\n\n📞16 pro Max 512 🇺🇸\n\n❄️Desert       💸5299,00$\n❄️preto         💸5299,00$\n\n📞17 256 🇺🇸\n\n❄️ verde                      💸4369,00$\n❄️Azul                         💸4349,00$\n❄️ lavanda                  💸4699,00$\n❄️preto.                      💸4479,00$\n❄️Branco                    💸4799,00$\n\n📞17 pro 256 🇺🇸\n\n❄️Azul                  💸6530,00$\n❄️laranja            💸6499,00$\n\n📞17 pro max 256 🇦🇪\n\n❄️laranja        💸6649,00$\n❄️azul.           💸6649,00$\n❄️branco       💸6999,00$\n\n📞17 pro max 256 🇺🇸 asis\n\n❄️laranja        💸6999,00$\n\n📞17 pro max 512 🇦🇪\n\n❄️Azul            💸7650,00$\n❄️laranja       💸7650,00$\n\n📞17 pro max 512 🇺🇸\n\n❄️Azul            💸7850,00$\n❄️laranja       💸7850,00$\n\n📞17 pro max 1t 🇦🇪\n\n❄️laranja        💸7650,00$\n❄️azul.           💸7650,00$\n❄️branco       💸7750,00$\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n\nhttps://chat.whatsapp.com/J4I5voEsdvJ0ljT1Wvbdql\n\nhttps://chat.whatsapp.com/LcamwVmp9sPDxrAKcbCtd9\n\nhttps://chat.whatsapp.com/JAZBJu0yFHQ9EKeBlqeXfi\n\n\n🚨🚨Avisos importantes 🚨🚨:\n\n1-OBS: SENHORES CLIENTES NÃO NÓS RESPONSABILIZAMOS PELA LOGÍSTICA DOS CORREIOS , TRANSPORTADORAS  OU QUALQUER OUTRO MEIO DE ENVEIO DE SUAS MERCADORIAS  DEPOIS DE POSTAR, RECOMENDAMOS ENVIO COM NOTA E SEGURO PARA DEVIDOS.\n2-NAO RESPONSABILIZAMOS PELAS MERCADORIAS PAGAS DEIXADAS NA NOSSA LOJA\n3-RETIRADA SOMENTE NO MESMO DIA\n4-GARANTIA DOS APARELHOS LACRADOS SOMENTE COM A APPLE, NOSSA LOJA NÃO FORNECE GARANTIA DE NENHUM DIA.\n5-OS APARELHOS CPO, MACBOOK, AIRPODS, PENCIL, MAGIC MOUSE,ETC…PODEM APRESENTAR ALTERAÇÕES NA GARANTIA, PODENDO TER MENOS TEMPO.\n6-OS APARELHOS SWAP, GARANTIA 30 DIAS PELA Assistência ,NÃO DAMOS GARANTIA NA BATERIA,SEM SELO SEM GARANTIA.\n7-OS APARELHOS SWAP, PODE TER MENSAGEM GENUÍNA APPLE ,NÃO TROCAMOS .\n8-NÃO EMITIMOS NOTA FISCAL.\n9-CONFIRMA O PEDIDO ANTES DO PAGAMENTO NÃO  DEVOLVEMOS O DINHEIRO\n[03/12, 10:10] +55 11 98158-3372: 🔥🔥🔥🔥Lacrado🔥🔥🔥\n\n\n    📞📱15 128 \n\n💕Rosa R$:3740\n🔵Azul R$3740\n⚫Preto R$: 3740\n\n📞📱15 256gb—R$:4390\n\n💕Rosa\n[03/12, 10:22] +55 11 98158-3372: 🔥🔥🔥 lacrado🔥🔥🔥\n\n📞📱IPHONE 17 256G\n\n🟢 Verde —  R$5.370\n⚫️ Black —  R$5.370\n⚪️ Branco —  R$5.370\n🟣 Lavanda —  R$5.370\n[03/12, 10:39] +55 11 98158-3372: 🔥🔥🔥 lacrado🔥🔥🔥\n\n📲IPHONE DUO 512GB\n⬜️BRANCO\n⬛️PRETO\n\n💸15.250\n\n📲IPHONE DUO 256GB\n\n⬛️PRETO\n💸14.150\n\n⬜️BRANCO\n💸14.350\n[03/12, 11:01] +55 11 98158-3372: 13 pm 256. Americano\n             ⬛️⬛️⬛️⬛️\n    💸2730,00\n   💸2730,00\n[03/12, 11:06] +55 11 98158-3372: 13 pm 256. Americano\n             ⬛️⬛️⬛️⬛️\n    💸2730,00\n   💸2730,00\n[03/12, 11:58] +55 11 98158-3372: 🔥🔥🔥🔥 lacrado🔥🔥🔥\n\n📱IPHONE 18 PM 256GB\n⚫️ Black —  R$8.380\n🔵 Glacie —  R$8.699\n⚪️ Branco —  R$8.779\n🍷 Bordo —  R$8.850\n[03/12, 12:00] +55 11 98158-3372: 📞14 pro max 128 🇨🇳🔋%100\n\n❄️Roxo           💸2749,00$\n\n❄️Branco       💸2749,00$\n\n❄️Gold           💸2749,00$\n[03/12, 12:20] +55 11 98158-3372: 📱 18 Pro Max 256GB\n🤎Burgundy 🤎 R$ 8.850,00\n⬜️Silver 🤍 R$ 8.660,00\n🟦 Glacier 🩵 R$ 8.699,00\n⬛️preto 🖤R$ 8.380.00\n\n📱 18 Pro 256GB\n\n🤎Burgundy 🤎 R$ 8.250,00\n\n\n[03/12, 11:10] +55 11 90000-0001: 📱IPHONE 18 PRO MAX 512GB\n   AZUL 💰10,500💰\n\n📱IPHONE 18 PRO MAX 256GB\n   BURGUNDY💰8750💰\n   SILVER 💰8700💰\n   AZUL 💰8600💰\n   PRETO 💰8400💰\n\n📱IPHONE 18 PRO 256GB\n   BURGUNDY💰8350💰\n   AZUL💰8300💰\n   PRETO💰8300💰\n\n📱IPHONE 17 PRO MAX 1T GB\n   SILVER 💰10.700💰\n\n📱IPHONE 17 PRO MAX 512GB\n   SILVER 💰8700💰\n   AZUL 💰8650💰\n   LARANJA 💰8250💰\n\n📱IPHONE 17 PRO MAX 256GB\n   SILVER 💰7800💰\n   LARANJA 💰7500💰\n[03/12, 11:31] +55 11 96566-5526: 📱 iPhone 17 Pro Max 512GB (LL/A)\nSilver  ⇢  R$ 8.850\nAzul  ⇢  R$ 8.700\nLaranja  ⇢  R$ 8.400\n\n📱 iPhone 17 Pro Max 256GB (Anatel)\nSilver  ⇢  R$ 7.800\nLaranja | Azul  ⇢  R$ 7.600\n\n📱 iPhone 17 Pro Max 256GB (AH)\nLaranja  ⇢  R$ 7.500\n[03/12, 11:57] +55 11 96566-5526: 📲 IPHONE 18  PRO MAX – 256\n♥️BURGUNDY💰R$8.750\n🩵AZUL💰R$8.650\n🤍SILVER💰R$8.650\n🖤PRETO💰R$8.400\n[03/12, 12:10] +55 11 97777-1000: Shopping Oriental - Lado Novo 2 andar LN 215\nAmericano não tem garantia de bateria\nAparelho todo original\n3 meses de garantia\n\n16 pro max 256gb 4850$\npreto 85%\ndesert 88% a 95%\nnatural 89% a 93%\n\n15 pro max 256GB 3900$\nNatural 84% a 100%\n\n15 pro 128GB 2900$\nPreto 93%\n\n15 128gb 2650$\nazul 84% e 85%\npreto 87%\nrosa 84%\n\n14 Pro 128gb 2700$\nRoxo 93%\nPreto 84% a 92%\nGold 87%\n\n14 plus 128gb 2150$\npreto 84% a 100%\n\n13 pro max 128GB 2700$\nPreto 84% a 92%\n\n13 128gb 1850$\nrosa 86% a 89%\n[03/12, 12:30] +55 11 97777-1000: IPHONES NOVOS LACRADOS, GARANTIA PELA APPLE\n\nIPHONE DUO 1TB ESIM AMERICANO\nR$19800\nSTAR WHITE\n\nIPHONE DUO 512GB ESIM AMERICANO\nR$15200\nNIGHT SKY\n\nIPHONE DUO 256GB ESIM AMERICANO\nR$14250\nNIGHT SKY\n\nIPHONE 18 PRO MAX 512GB ESIM AMERICANO\nBURGANDY  R$10800\nSILVER          R$10750\nGLACIER       R$10750\nBLACK           R$10750\n\nIPHONE 18 PRO MAX 256GB ESIM AMERICANO\nBURGANDY  R$8850\nSILVER          R$8700\nBLACK           R$8450\n\nIPHONE 18 PRO 256GB ESIM AMERICANO\nR$8300\nGLACIER\n\nIPHONE 17 PRO MAX 512GB ESIM DUBAI\nR$8150\nLARANJA\n\nIPHONE 17 256GB INDIANO 1CHIP FISICO 1VIRTUAL NAO ATIVADO\nBRANCO R$5400\nAZUL      R$5350\nVERDE    R$5350\n\nIPHONE 16 128GB INDIANO 1CHIP FISICO 1VIRTUAL NAO ATIVADO\nPRETO    R$4400\nAZUL      R$4380\nVERDE    R$4380\n\nIPHONE 15 128GB ESIM AMERICANO\nR$3900\nROSE\n\nIPHONE 15 128GB INDIANO 1 CHIP FISICO 1 VIRTUAL\nAZUL  R$3750\nPRETO R$3750\n\nIPHONE 16 256GB CPO\nBRANCO R$4700\nPRETO   R$4600\nAZUL     R$4600\nVERDE   R$4600\n\nIPHONE 16 128GB CPO\nR$4150\nROSA\n\nIPHONE 14 128GB CPO\nR$3200\nPRETO\n\nIPHONE 13 PRO MAX 256GB CPO\nR$4250\nPRETO\n\nIPHONE 13 512GB CPO\nR$3200\nPRETO\n\nIPHONE 13 128GB CPO\nBRANCO   R$2950\nPRETO       R$2900\n\nSERIE ULTRA 4 49MM PRETO GPS+CELULAR\nR$5200\nBLACK OCEAN BAND\n\nSERIE ULTRA 3 49MM PRETO GPS+CELULAR\nR$4300\nBLACK OCEAN BAND\n\nAIR PODS MAX 2 USB-C\nR$3000\nMIDNIGHT\n\nAIR PODS 5 WIRELESS CASE\nR$1050\n\nAIR TAG 2 GERAÇÃO 1 PACK\nR$200\n\nMAGIC MOUSE 3 USB-C\nPRETO    R$550\nBRANCO R$500\n";
+// dados de teste genéricos (sem telefones nem links reais) — só aparecem se o bot estiver fora do ar
+const SEED=`[01/12, 09:00] LOJA EXEMPLO:
+
+📱 IPHONE 15 128GB
+⚫ Preto — R$ 3.600,00
+🔵 Azul — R$ 3.650,00
+
+📱 IPHONE 16 PRO MAX 256GB
+⚪ Prateado — R$ 7.400,00
+
+💻 MACBOOK AIR M4 256GB
+⚪ Prateado — R$ 6.500,00`;
 async function tryLiveData(firstTime){
   try{
     const r=await fetch('dados.json?ts='+Date.now(),{cache:'no-store'});

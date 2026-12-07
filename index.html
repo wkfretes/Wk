@@ -451,7 +451,7 @@ function cleanName(text){
   n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\b/g,' ');
-  n=n.replace(/\b(2|3|4|6|8|12|16|24|32|36|48|64)\s+(32|64|128|256|512|1024|2048)\s*gb?\b/g,' ');
+  n=n.replace(/(?<!iphone\s)\b(2|3|4|6|8|12|16|24|32|36|48|64)\s+(32|64|128|256|512|1024|2048)\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*ram\b/g,' ');
   n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
   n=n.replace(/\bram\b/g,' ');
@@ -459,7 +459,7 @@ function cleanName(text){
   // variantes: HN / E-Sim / LL/A / J/P e "ativado" (condição, não nome)
   n=n.replace(/\bhn\b/g,' ');
   n=n.replace(/\be[-\s]?sim(\s+chip)?\b/g,' ');
-  n=n.replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
+  n=n.replace(/\b1\s*chip\s*f[ií]sico\s*1\s*virtual\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\bf[ií]sico\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
   n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
   n=n.replace(/\bativad[oa]\b/g,' ');
   n=n.replace(/\bn[aã]o\b/g,' '); // resto de "não ativado": sem isso o "ã" vira espaço no final e "não" vira "n o" no nome

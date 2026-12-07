@@ -58,6 +58,11 @@ const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
 function parseSpecs(text){
   let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
+  // "8GB/512", "8GB/ 256" = RAM com GB / armazenamento sem GB
+  let mg=t.match(/\b(\d{1,2})\s*gb\s*[\\/+]\s*(\d{2,4})\b/);
+  if(mg && RAM_VALUES.includes(+mg[1]) && STORAGE_VALUES.includes(+mg[2])){
+    return {storage:mg[2]+'GB', ram:mg[1]+'GB'};
+  }
   let m=t.match(/\b(\d{1,2})\s*[\\/+]\s*(\d{2,4})\s*(gb|tb)?\b/);
   if(m && /[\\/+]/.test(m[0]) && RAM_VALUES.includes(+m[1]) && STORAGE_VALUES.includes(+m[2])){
     return {storage:(m[2]+(m[3]||'GB').toUpperCase()), ram:m[1]+'GB'};
@@ -181,6 +186,7 @@ function canonicalName(name, brand){
     n=n.replace(/\bgera\w*\b/g,' ').replace(/\bgeracao\b/g,' ').replace(/\bgeneration\b/g,' ');
   }
   n=n.replace(/\bwatch(\d{1,2})\b/g,' watch $1 ');
+  if(brand==='macbook') n=n.replace(/\bmac\s*neo\b/g,' macbook neo ');
   return n.replace(/\s+/g,' ').trim();
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
@@ -190,6 +196,7 @@ const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','
 function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   if(/mac\s?book/.test(low)) brand='macbook';
+  else if(/mac\s*neo/.test(low)) brand='macbook';
   else if(/mac\s*studio/.test(low)) brand='mac studio';
   else if(/mac\s*mini/.test(low)) brand='mac mini';
   else if(/\bpencil\b/.test(low)) brand='pencil';
@@ -546,7 +553,7 @@ function parseLoja(text, store, contact){
     // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
     // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
     // linha de bateria ("🔋bateria 100", "🔋 100", "🪫90") NÃO é preço: o "100" não pode virar R$ 100
-    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line)){
+    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line) && !/\d+\s*(gb|tb)\s*[\\/]/i.test(line)){
       const m3=line.match(/(?<![\d.,\/A-Za-z])(\d{3})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/);
       if(m3) prices=[+m3[1]];
     }
@@ -601,6 +608,13 @@ function parseLoja(text, store, contact){
       for(const cc of colsLine) if(!pendingColors.includes(cc)) pendingColors.push(cc);
     } else if(!prices.length && lc && header){
       headerCond=lc;
+    } else if(!prices.length && !model && !colsLine.length && header){
+      // linha só com especificação (ex.: "6C CPU/5C GPU/8GB/512GB 13\""): junta no header
+      const sp3=parseSpecs(line);
+      if(sp3.storage && !header.storage) header.storage=sp3.storage;
+      if(sp3.ram && !header.ram) header.ram=sp3.ram;
+      const sz3=parseSize(line);
+      if(sz3 && !header.size) header.size=sz3;
     }
   }
   return validarRegistros(records);

@@ -555,7 +555,8 @@ function parseModel(line){
   if(!name) return null;
   if(name.split(' ').length>5) return null;
   if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")
-  return {brand,name,storage,ram,size:parseSize(line),variant:parseVariant(line)};
+  const wm=name.match(/\b(\d{2})\s*mm\b/i);
+  return {brand,name,storage,ram,size:parseSize(line),variant:parseVariant(line),wsize:wm?wm[1]+'mm':null};
 }
 /* ---------- CATEGORIAS (condição) ---------- */
 const COND_COLORS={Lacrado:'#2563eb',Seminovo:'#d97706',CPO:'#9333ea','As-is':'#64748b','Réplica':'#e11d48'};
@@ -951,9 +952,9 @@ function parse(text){
         if(sp2.storage && !header.storage) header.storage=sp2.storage;
         const sz2=parseSize(line);
         if(sz2 && !header.size) header.size=sz2;
-        // tamanho de relógio numa linha só, ex.: "(43mm)" sob "Garmin f 70": junta no nome (igual "garmin venu4 41mm")
+        // tamanho de relógio numa linha só, ex.: "(43mm)" sob "Garmin f 70": junta no nome (igual "garmin venu4 41mm") e no wsize (filtro Tamanho)
         const mMm=line.match(/\(?\s*(\d{2})\s*mm\s*\)?/i);
-        if(mMm && !/\b\d{2}\s*mm\b/i.test(header.name)) header.name=header.name+' '+mMm[1]+'mm';
+        if(mMm){ if(!/\b\d{2}\s*mm\b/i.test(header.name)) header.name=header.name+' '+mMm[1]+'mm'; header.wsize=mMm[1]+'mm'; }
         continue;
       }
       flushPending(); header=null; headerCond=null; headerPrice=null; continue;

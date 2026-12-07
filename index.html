@@ -428,7 +428,7 @@ function parseVariant(text){
   const l=String(text||'').toLowerCase();
   const out=[];
   if(/\bhn\b/.test(l)) out.push('HN');
-  if(/\be[-\s]?sim\b/.test(l) || /\bchip\s*f[ií]sico\b/.test(l)) out.push('E-Sim');
+  if(/\be[-\s]?sim\b/.test(l) || /\bchip\s*f[ií]sico\b/.test(l) || /\bamericano/.test(l)) out.push('E-Sim');
   if(/\bll\s*\/\s*a\b/.test(l)) out.push('LL/A');
   if(/\bj\s*\/\s*p\b/.test(l)) out.push('J/P');
   return out.length ? out.join(' · ') : null;

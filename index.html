@@ -409,7 +409,7 @@ function parseSize(text){
 }
 function findStorage(text){ return parseSpecs(text).storage; }
 function findRam(text){ return parseSpecs(text).ram; }
-const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space black','jet black','light gold',
+const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space gray','spacegray','spacegrey','space black','spaceblack','jet black','jetblack','light gold','lightgold',
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
@@ -744,9 +744,11 @@ function officialColor(line, modelName){
   }
   if(/ipad/.test(m)){
     if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    if(has(/cinza[\s-]*espacial|space\s*gr[ae]y|grafite/)) return 'Cinza-espacial';
     if(has(/\bazul\b|\bblue\b/)) return 'Azul';
     if(has(/\brosa\b|\bpink\b/)) return 'Rosa';
     if(has(/amarelo|yellow/)) return 'Amarelo';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
     return null;
   }
   // MacBook Air / Pro / Neo

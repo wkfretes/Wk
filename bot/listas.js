@@ -1,0 +1,713 @@
+// listas.js — gera as 2 listas de iPhones lacrados a partir das listas das lojas.
+// Lista 1 (interna): menor preço de cada modelo + loja + telefone do fornecedor.
+// Lista 2 (cardápio p/ cliente): menor preço de cada modelo POR COR, sem loja,
+//   com +margem (padrão R$ 50) em todos os preços.
+// O bot.js importa este arquivo e publica as 2 listas no grupo de destino.
+// Não envia nada sozinho: só gera o texto. Quem envia é o bot.js.
+
+const PRICE_PATS = [
+  /(?:R\$|💸|💵|💲|💰)\s*[:：]?\s*\*?\s*(\d[\d.,]*)/gu,
+  /(\d[\d.,]*)\s*\*?\s*(?:R\$|\$|💸|💵|💲|💰)(?!\s*[:：]?\s*\d)/gu,
+  /(?<![A-Za-z])\$\s*(\d[\d.,]*)/gu,
+  /(?<![\d.,\/A-Za-z])(\d{4,5})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/giu
+];
+function parsePrice(raw){
+  let s=String(raw).replace(/[^\d.,]/g,'').replace(/[.,]+$/,'');
+  if(!s) return null;
+  const hasC=s.includes(','), hasD=s.includes('.');
+  if(hasC && hasD){
+    if(s.lastIndexOf(',')>s.lastIndexOf('.')) s=s.replace(/\./g,'').replace(',','.');
+    else s=s.replace(/,/g,'');
+  } else if(hasC){ const after=s.slice(s.lastIndexOf(',')+1);
+    if(after.length===3) s=s.replace(/,/g,''); else s=s.replace(',','.');
+  } else if(hasD){ const after=s.slice(s.lastIndexOf('.')+1);
+    if(after.length===3) s=s.replace(/\./g,''); }
+  const v=parseFloat(s); if(isNaN(v)||v<80||v>60000) return null; return v;
+}
+function extractPrices(line){
+  const found=[], seen=new Set(), out=[];
+  if(/atacado/i.test(line)&&/varejo/i.test(line)){ const a=line.match(/atacado[^0-9]*([\d.,]+)/i);
+    if(a){ const v=parsePrice(a[1]); return v!=null?[v]:[]; } }
+  for(const pat of PRICE_PATS){ pat.lastIndex=0; let m;
+    while((m=pat.exec(line))){ const v=parsePrice(m[1]); if(v!=null) found.push([m.index,v]); } }
+  found.sort((a,b)=>a[0]-b[0]);
+  for(const [,v] of found){ if(!seen.has(v)){ seen.add(v); out.push(v);} }
+  return out;
+}
+function firstPricePos(line){
+  let best=null;
+  for(const pat of PRICE_PATS){ pat.lastIndex=0; let m;
+    while((m=pat.exec(line))){ if(parsePrice(m[1])!=null) best=(best==null)?m.index:Math.min(best,m.index); } }
+  return best;
+}
+function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
+const RAM_VALUES=[2,3,4,6,8,12,16,24,32,36,48,64];
+const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
+function parseSpecs(text){
+  let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
+  t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
+  let m=t.match(/\b(\d{1,2})\s*[\/+]\s*(\d{2,4})\s*(gb|tb)?\b/);
+  if(m && /[\/+]/.test(m[0]) && RAM_VALUES.includes(+m[1]) && STORAGE_VALUES.includes(+m[2])){
+    return {storage:(m[2]+(m[3]||'GB').toUpperCase()), ram:m[1]+'GB'};
+  }
+  let rm=t.match(/\b(\d{1,2})\s*(?:gb\s*)?ram\b/) || t.match(/\bram\s*(?:de\s*)?(\d{1,2})\s*(?:gb)?\b/);
+  let ram=rm ? (rm[1]+'GB') : null;
+  const gbs=[...t.matchAll(/(\d+)\s*(gb|tb)/g)].map(x=>({v:+x[1], u:x[2].toUpperCase()}));
+  let storage=null;
+  if(gbs.length){
+    if(ram){
+      const other=gbs.find(g=>g.v!==+ram.replace('GB',''));
+      storage=other ? (other.v+other.u) : null;
+    } else if(gbs.length>=2 && RAM_VALUES.includes(gbs[0].v) && !STORAGE_VALUES.includes(gbs[0].v) && STORAGE_VALUES.includes(gbs[1].v)){
+      ram=gbs[0].v+'GB'; storage=gbs[1].v+gbs[1].u;
+    } else {
+      storage=gbs[0].v+gbs[0].u;
+    }
+  }
+  if(!storage){
+    const bare=t.match(/\b(32|64|128|256|512|1024)\b/);
+    if(bare) storage=bare[1]+'GB';
+  }
+  return {storage, ram};
+}
+function parseSize(text){
+  const t=String(text).toLowerCase();
+  const m=t.match(/(\d+(?:[.,]\d+)?)\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?)(?![0-9a-z])/);
+  if(m) return m[1].replace(',','.')+'"';
+  if(/ipad/.test(t)){
+    const w=t.match(/wi[-\s]?fi(?:\s*\+\s*cellular)?\s+(11|13)\s*$/);
+    if(w) return w[1]+'"';
+  }
+  return null;
+}
+const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space black','jet black','light gold',
+  'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
+  'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
+  'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
+  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
+const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
+  'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
+  'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
+  'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
+  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha','apple','com','sem','numerico','numérico','touch id','para','caixa aberta','e'];
+/* ---------- VARIANTES (HN / E-Sim / LL/A / J/P): são uma categoria, não um modelo ----------
+   "iPhone 16 HN", "iPhone 16 E Sim Chip" e "iPhone 16" são o MESMO aparelho:
+   a variante sai do nome, vira o campo `variant` da oferta e os grupos se fundem.
+   "Ativado" não é variante: é condição Seminovo (lacrado não seria ativado). */
+function parseVariant(text){
+  const l=String(text||'').toLowerCase();
+  const out=[];
+  if(/\bhn\b/.test(l)) out.push('HN');
+  if(/\be[-\s]?sim\b/.test(l) || /\bchip\s*f[ií]sico\b/.test(l)) out.push('E-Sim');
+  if(/\bll\s*\/\s*a\b/.test(l)) out.push('LL/A');
+  if(/\bj\s*\/\s*p\b/.test(l)) out.push('J/P');
+  return out.length ? out.join(' · ') : null;
+}
+function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function cleanName(text){
+  let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
+  t=t.replace(/🔋/g,' ');
+  t=t.replace(/\b\d{2,3}\s*%/g,' ');
+  t=t.replace(/%\s*\d{2,3}\b/g,' ');
+  t=t.replace(/\b\d{2,3}\s*\/\s*\d{2,3}\s*%?/g,' ');
+  let n=clean(t).toLowerCase();
+  n=n.replace(/\b\d+\s*cpu\b/g,' ').replace(/\bcpu\b/g,' ');
+  const _sz=parseSize(text);
+  if(_sz) n=n.replace(new RegExp('\\b'+esc(_sz.replace('"',''))+'\\b'),' ');
+  n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\s*gb?\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\s*gb?\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\d+\s*gb\s*ram/g,' ');
+  n=n.replace(/\b\d{1,2}\s*ram\b/g,' ');
+  n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
+  n=n.replace(/\bram\b/g,' ');
+  n=n.replace(/1\s*tera|tera/g,' ');
+  // variantes: HN / E-Sim / LL/A / J/P e "ativado" (condição, não nome)
+  n=n.replace(/\bhn\b/g,' ');
+  n=n.replace(/\be[-\s]?sim(\s+chip)?\b/g,' ');
+  n=n.replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
+  n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
+  n=n.replace(/\bativad[oa]\b/g,' ');
+  n=n.replace(/\bn[aã]o\b/g,' '); // resto de "não ativado": sem isso o "ã" vira espaço no final e "não" vira "n o" no nome
+  n=n.replace(/\b(1[1-8])\s+e\b/g,'$1e '); // "iphone 17 e" é o modelo 17e — gruda o "e" antes do NOISE tirar o "e" sozinho
+  for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
+  for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
+  n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
+  n=n.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,' ');
+  n=n.replace(/\b(32|64|128|256|512|1024)\b/g,' ');
+  n=n.replace(/\bgb\b/g,' ').replace(/\btb\b/g,' ').replace(/\br\b/g,' ');
+  n=n.replace(/[^0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  for(let i=0;i<3;i++) n=n.replace(/\s+(ab|a|b|c)$/,'').trim();
+  return n;
+}
+function canonicalName(name, brand){
+  let n=' '+String(name||'').toLowerCase()+' ';
+  // sufixo grudado no número ("17pm", "17pro", "18promax"): não há \b entre dígito e letra
+  n=n.replace(/(1[1-8])\s*promax\b/g,'$1 pro max ');
+  n=n.replace(/(1[1-8])\s*pmx?\b/g,'$1 pro max ');
+  n=n.replace(/(1[1-8])\s*pro\b/g,'$1 pro ');
+  n=n.replace(/\bpromax\b/g,' pro max ');
+  n=n.replace(/\bpmx?\b/g,' pro max ');
+  n=n.replace(/\bp\s*max\b/g,' pro max ');
+  n=n.replace(/\bpro\s*max\b/g,' pro max ');
+  n=n.replace(/\biphone 1 (\d)\b/g,' iphone 1$1 ');
+  if(brand==='airpods'){
+    n=n.replace(/\bair\s*pods?\b/g,' airpods ');
+    n=n.replace(/\bairpods?\b/g,' airpods ');
+    n=n.replace(/(\d)\s*g\b/g,'$1 ');
+    n=n.replace(/\blinha\b/g,' ');
+  }
+  if(brand==='ipad'){
+    if(/\bipad 11\b/.test(n)) return 'ipad 11 a16';
+    if(/\bipad 10\b/.test(n)) return 'ipad 10 a14';
+    if(/\bipad 9\b/.test(n)) return 'ipad 9 a13';
+    n=n.replace(/\bgera\w*\b/g,' ').replace(/\bgeracao\b/g,' ').replace(/\bgeneration\b/g,' ');
+  }
+  n=n.replace(/\bwatch(\d{1,2})\b/g,' watch $1 ');
+  return n.replace(/\s+/g,' ').trim();
+}
+const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
+const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','airtag',
+  'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
+  'kingkong','king kong','cubot','doogee','oukitel','ulefone','blackview','oscal','fossibot','nothing phone'];
+function parseModel(line){
+  const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
+  if(/mac\s?book/.test(low)) brand='macbook';
+  else if(/mac\s*studio/.test(low)) brand='mac studio';
+  else if(/mac\s*mini/.test(low)) brand='mac mini';
+  else if(/\bpencil\b/.test(low)) brand='pencil';
+  else if(/teclado|keyboard/.test(low)) brand='teclado';
+  else if(/trackpad/.test(low)) brand='trackpad';
+  else if(/magic\s*mouse|\bmouse\b/.test(low)) brand='mouse';
+  else if(/air\s?pods?/.test(low)) brand='airpods';
+  else if(/\bimac\b/.test(low)) brand='imac';
+  else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
+  if(brand==null){ const m=c.match(IPHONE_HEAD);
+    if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
+       /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
+  if(brand==null) return null;
+  let {storage, ram}=parseSpecs(line);
+  if(!ram && storage && ['macbook','imac','ipad'].includes(brand)){
+    const sv=parseInt(storage,10);
+    if([8,12,16,24,32,36].includes(sv) && /GB$/i.test(storage)){ ram=storage; storage=null; }
+  }
+  const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
+  const name=canonicalName(cleanName(nameSrc), brand);
+  if(!name) return null;
+  if(name.split(' ').length>5) return null;
+  if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")
+  return {brand,name,storage,ram,size:parseSize(line),variant:parseVariant(line)};
+}
+function lineCond(line){
+  const l=line.toLowerCase();
+  if(/r[eé]plica/.test(l)) return 'Réplica';
+  if(/\bcpo\b/.test(l)) return 'CPO';
+  if(/semi\s?novo|seminovo|\bswap\b|usad[oa]s?|marca de uso|vitrin|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
+  // "não ativado" NÃO força Lacrado: seminovo também pode nunca ter sido ativado (vitrine, garantia).
+  // Sem seção, o padrão já é Lacrado; com seção Seminovo, a seção vence.
+  if(/ativad[oa]/.test(l) && !/n[aã]o\s+ativad/.test(l)) return 'Seminovo';
+  if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
+  if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
+  if(/\bgrade\b/.test(l)) return 'Seminovo';
+  if(/🔋|🪫|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // 🪫 (bateria fraca) é o emoji que as listas de swap usam
+  return null;
+}
+function isSectionCond(line){
+  if(/r\$|💸|💲/i.test(line)) return null;
+  const l=line.toLowerCase();
+  const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
+  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrin|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
+  if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrin)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
+  return null;
+}
+function sectionBrandOf(line){ const l=line.toLowerCase(); if(/macbooks?/.test(l)) return 'macbook'; if(/ipads?/.test(l)) return 'ipad'; if(/apple\s*watch|\bwatch\b/.test(l)) return 'watch'; if(/iphones?/.test(l)) return 'iphone'; return 'iphone'; }
+const COLOR_MAP=[
+  [/night\s*sky|nigh\s*sky/,'Preto'],[/space\s*gr[ae]y|grafite|graphite|cinza|\bgr[ae]y\b/,'Grafite'],
+  [/teal|\bsage\b/,'Verde'],[/ultramarine/,'Azul'],[/indigo|\u00edndigo/,'Azul'],[/citrus|c\u00edtrus/,'Amarelo'],
+  [/clacier/,'Glacial'],[/\bsky\b/,'Azul'],
+  [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
+  [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordô'],[/glacial|glacier/,'Glacial'],
+  [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
+  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/silver|prata/,'Prata'],
+  [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
+  [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
+  [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze']
+];
+// Emoji de cor vira cor em português (ex.: "💙 💰8.900" = Azul, "⚫️10450" = Preto).
+const EMOJI_COLORS=[
+  ['🟣','Roxo'],['🟠','Laranja'],['🔴','Vermelho'],['🟢','Verde'],['🟡','Amarelo'],
+  ['🔵','Azul'],['⚫','Preto'],['⚪','Branco'],['🟤','Marrom'],['🩵','Azul'],
+  ['💙','Azul'],['💚','Verde'],['💜','Roxo'],['🧡','Laranja'],['💛','Amarelo'],
+  ['❤️','Vermelho'],['♥️','Vermelho'],['🖤','Preto'],['🤍','Branco'],['🤎','Marrom'],
+  ['🩷','Rosa'],['🍷','Bordô'],['🩶','Grafite'],['⬛','Preto'],['⬜','Branco'],
+  ['🟥','Vermelho'],['🟧','Laranja'],['🟨','Amarelo'],['🟩','Verde'],['🟦','Azul'],
+  ['🟪','Roxo'],['🟫','Marrom']
+];
+/* ---------- CORES OFICIAIS POR MODELO (Apple Brasil) ----------
+   iPhone 15: Preto, Azul, Verde, Amarelo, Rosa
+   iPhone 15 Pro: Titânio Preto/Branco/Azul/Natural
+   iPhone 16: Preto, Branco, Rosa, Verde-acinzentado (Teal), Ultramarino
+   iPhone 16 Pro: Titânio Preto/Branco/Natural/Deserto
+   iPhone 16e: Preto, Branco | iPhone 17e: Branco, Preto, Rosa-pálido
+   iPhone 17: Preto, Branco, Azul-névoa, Sálvia, Lavanda
+   iPhone 17 Air: Preto Espacial, Branco-nuvem, Dourado-claro, Azul-céu
+   iPhone 17 Pro: Prateado, Laranja-cósmico, Azul-intenso
+   iPhone 18 Pro: Preto, Prateado, Glacial, Bordô
+   iPhone Duo: Branco-estrela, Céu Noturno
+   iPad (A16): Prateado, Azul, Rosa, Amarelo | iPad Air: Cinza-espacial, Azul, Roxo, Estelar
+   MacBook Air M4/M5: Azul-céu, Prateado, Estelar, Meia-noite | MacBook Pro: Prateado, Preto-espacial
+   AirPods 4/Pro 3: Branco | AirPods Max: Meia-noite, Estelar, Azul, Roxo, Laranja */
+function officialColor(line, modelName){
+  const l=String(line||'').toLowerCase();
+  const m=' '+(modelName||'').toLowerCase()+' ';
+  const has=(...res)=>res.some(re=>re.test(l));
+  // iPhone Duo (dobrável): só 2 cores, e "Night Sky" é nome oficial — não vira Preto
+  if(/\bduo\b/.test(m)){
+    if(has(/night\s*sky|nigh\s*sky|nighty\s*sky|sky\s*night|\bc\u00e9u\s*noturno\b|\bpreto\b|\bblack\b|\bazul\b|\bblue\b/)) return 'Céu Noturno';
+    if(has(/star\s*white|branco[\s-]*estrela|\bbranco\b|\bwhite\b|silver|prata/)) return 'Branco-estrela';
+    return null;
+  }
+  // iPhone 18 Pro / Pro Max
+  if(/iphone 18 pro/.test(m)){
+    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|vinho|cherry/)) return 'Bordô';
+    if(has(/glacier|glacial|clacier/)) return 'Glacial';
+    if(has(/silver|prata|prateado/)) return 'Prateado';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    if(has(/\bazul\b|\bblue\b/)) return 'Glacial';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // iPhone 17 Pro / Pro Max
+  if(/iphone 17 pro/.test(m)){
+    if(has(/cosmic\s*orange|c\u00f3smico|\blaranja\b/)) return 'Laranja-cósmico';
+    if(has(/deep\s*blue|azul[\s-]*intenso|azul[\s-]*profundo|\bazul\b|\bblue\b/)) return 'Azul-intenso';
+    if(has(/silver|prata|prateado/)) return 'Prateado';
+    if(has(/\blaranja\b|orange/)) return 'Laranja-cósmico';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // iPhone 17 Air
+  if(/iphone 17 air/.test(m)){
+    if(has(/space\s*black|preto[\s-]*espacial/)) return 'Preto Espacial';
+    if(has(/cloud\s*white|branco[\s-]*nuvem/)) return 'Branco-nuvem';
+    if(has(/light\s*gold|dourado[\s-]*claro/)) return 'Dourado-claro';
+    if(has(/sky\s*blue|azul[\s-]*c\u00e9u|\bazul\b|\bblue\b/)) return 'Azul-céu';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto Espacial';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco-nuvem';
+    if(has(/amarelo|yellow|dourado/)) return 'Dourado-claro';
+    return null;
+  }
+  // iPhone 17 / 17e
+  if(/iphone 17e/.test(m)){
+    if(has(/rosa[\s-]*p\u00e1lido|pale\s*pink/)) return 'Rosa-pálido';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  if(/iphone 17\b/.test(m)){
+    if(has(/lavender|lavanda|lil\u00e1s/)) return 'Lavanda';
+    if(has(/\bsage\b|s\u00e1lvia/)) return 'Sálvia';
+    if(has(/mist\s*blue|azul[\s-]*n\u00e9voa|\bazul\b|\bblue\b/)) return 'Azul-névoa';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Sálvia';
+    if(has(/\broxo\b|roxa|purple/)) return 'Lavanda';
+    return null;
+  }
+  // iPhone 16 Pro / Pro Max
+  if(/iphone 16 pro/.test(m)){
+    if(has(/desert|deserto/)) return 'Titânio Deserto';
+    if(has(/natural/)) return 'Titânio Natural';
+    if(has(/\bbranco\b|\bwhite\b|silver|prata/)) return 'Titânio Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Titânio Preto';
+    return null;
+  }
+  // iPhone 16 / 16 Plus / 16e
+  if(/iphone 16/.test(m)){
+    if(has(/\bteal\b|verde[\s-]*acinzentado|azul[\s-]*petr\u00f3leo|\bverde\b|\bgreen\b/)) return 'Verde-acinzentado';
+    if(has(/ultramarine|ultramarino|\bazul\b|\bblue\b/)) return 'Ultramarino';
+    if(has(/\brosa\b|\brose\b|\bpink\b/)) return 'Rosa';
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  // iPhone 15 Pro / Pro Max
+  if(/iphone 15 pro/.test(m)){
+    if(has(/\bazul\b|\bblue\b/)) return 'Titânio Azul';
+    if(has(/natural/)) return 'Titânio Natural';
+    if(has(/\bbranco\b|\bwhite\b|silver|prata/)) return 'Titânio Branco';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Titânio Preto';
+    return null;
+  }
+  // iPhone 15 / 15 Plus
+  if(/iphone 15/.test(m)){
+    if(has(/\brosa\b|\brose\b|\bpink\b/)) return 'Rosa';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Verde';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\bpreto\b|\bblack\b/)) return 'Preto';
+    return null;
+  }
+  // iPad Air / iPad Pro / iPad (A16)
+  if(/ipad air/.test(m)){
+    if(has(/\bbranco\b|\bwhite\b/)) return 'Estelar';
+    if(has(/cinza[\s-]*espacial|space\s*gr[ae]y|grafite/)) return 'Cinza-espacial';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    return null;
+  }
+  if(/ipad pro/.test(m)){
+    if(has(/preto[\s-]*espacial|space\s*black/)) return 'Preto-espacial';
+    if(has(/prateado|silver|prata/)) return 'Prateado';
+    return null;
+  }
+  if(/ipad/.test(m)){
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\brosa\b|\bpink\b/)) return 'Rosa';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    return null;
+  }
+  // MacBook Air / Pro / Neo
+  if(/macbook neo/.test(m)){
+    if(has(/citrus|c\u00edtrus/)) return 'Cítrus';
+    if(has(/\bblush\b/)) return 'Blush';
+    if(has(/indigo|\u00edndigo/)) return 'Índigo';
+    if(has(/silver|prata/)) return 'Prateado';
+    return null;
+  }
+  if(/macbook air/.test(m)){
+    if(has(/sky\s*blue|azul[\s-]*c\u00e9u/)) return 'Azul-céu';
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    return null;
+  }
+  if(/macbook pro/.test(m)){
+    if(has(/preto[\s-]*espacial|space\s*black|cinza[\s-]*espacial/)) return 'Preto-espacial';
+    if(has(/prateado|silver|prata|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // Apple Watch: Dark Bronze, Rose Gold, Light Gold, Jet Black, Space Gray
+  if(/apple watch/.test(m)){
+    if(has(/dark\s*bronze|bronze[\s-]*escuro/)) return 'Bronze-escuro';
+    if(has(/rose\s*gold|ouro[\s-]*rosa/)) return 'Ouro-rosa';
+    if(has(/light\s*gold|dourado[\s-]*claro/)) return 'Dourado-claro';
+    if(has(/jet\s*black/)) return 'Preto';
+    if(has(/space\s*gr[ae]y|cinza[\s-]*espacial/)) return 'Cinza-espacial';
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    return null;
+  }
+  // iMac M4: Prateado, Azul, Roxo, Rosa, Laranja, Amarelo, Verde
+  if(/\bimac\b/.test(m)){
+    if(has(/prateado|silver|prata/)) return 'Prateado';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/\brosa\b|\bpink\b/)) return 'Rosa';
+    if(has(/\blaranja\b|orange/)) return 'Laranja';
+    if(has(/amarelo|yellow/)) return 'Amarelo';
+    if(has(/\bverde\b|\bgreen\b/)) return 'Verde';
+    return null;
+  }
+  // Mac Studio: só Prateado
+  if(/mac\s*studio/.test(m)){
+    if(has(/silver|prata|prateado|\bbranco\b|\bwhite\b/)) return 'Prateado';
+    return null;
+  }
+  // AirPods Max (os outros AirPods só existem em Branco)
+  if(/airpods max/.test(m)){
+    if(has(/midnight|meia[\s-]*noite/)) return 'Meia-noite';
+    if(has(/\bblack\b|\bpreto\b/)) return 'Meia-noite';
+    if(has(/starlight|estelar/)) return 'Estelar';
+    if(has(/\bazul\b|\bblue\b/)) return 'Azul';
+    if(has(/\broxo\b|purple/)) return 'Roxo';
+    if(has(/\blaranja\b|orange/)) return 'Laranja';
+    return null;
+  }
+  return null;
+}
+function detectColors(line, modelName){
+  const out=[];
+  const push=(c)=>{ if(c && !out.includes(c)) out.push(c); };
+  // cada trecho separado por / | , ; ou " e " tem no máximo uma cor por palavra
+  // (ex.: "Titânio Natural / Preto / Azul" -> 3 cores; "⚪️⚫️🟣" -> 3 emojis)
+  const segs=String(line||'').split(/[\/|,;]+|\s+e\s+/);
+  for(const seg of segs){
+    const oficial=officialColor(seg, modelName);
+    if(oficial){ push(oficial); continue; }
+    const l=seg.toLowerCase();
+    let achou=false;
+    for(const [re,name] of COLOR_MAP){ if(re.test(l)){ const tr=officialColor(name, modelName); push(tr||name); achou=true; break; } }
+    if(achou) continue;
+    const ems=[];
+    for(const [em,name] of EMOJI_COLORS){ const i=seg.indexOf(em); if(i>=0) ems.push([i,name]); }
+    ems.sort((a,b)=>a[0]-b[0]);
+    for(const [,name] of ems){ const tr=officialColor(name, modelName); push(tr||name); }
+  }
+  return out;
+}
+function detectColor(line, modelName){ const l=line.toLowerCase();
+  const oficial=officialColor(line, modelName); if(oficial) return oficial;
+  let generica=null;
+  for(const [re,name] of COLOR_MAP){ if(re.test(l)){ generica=name; break; } }   // a palavra manda; o emoji só vale quando não há palavra
+  if(!generica) for(const [em,name] of EMOJI_COLORS){ if(line.includes(em)){ generica=name; break; } }
+  if(generica){
+    // a cor genérica também vira o nome oficial do modelo: 🧡 no 17 Pro = Laranja-cósmico,
+    // 💙 no 18 Pro = Glacial, 🤍 no 17 Air = Branco-nuvem, 💙 no Duo = Céu Noturno
+    const traduzida=officialColor(generica, modelName);
+    return traduzida || generica;
+  }
+  return null; }
+function soContinuacao(line){
+  let t=line.toLowerCase();
+  t=t.replace(/(?:r\$|💸|💵|💰|💲|\$)\s*[:：]?\s*\*?\s*[\d.,]+/g,' ');
+  t=t.replace(/\b\d{1,2}\s*\/\s*\d{1,4}\b/g,' ');
+  t=t.replace(/\b\d+[.,]?\d*\s*(gb|tb|gigas?|mah|w)\b/g,' ');
+  t=t.replace(/\b\d{1,2}\s*ram\b/g,' ').replace(/\bram\b/g,' ');
+  t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
+  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*|ativad[oa]|seminovo\w*|\bcpo\b|\bswap\b|vitrin\w*|usado|caixa\s*aberta/g,' ');
+  for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');
+  t=t.replace(/\bcaixa\s*aberta\b/g,' ').replace(/\bcaixa\b/g,' ').replace(/\baberta\b/g,' ');
+  const tokens=t.replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(tk=>tk.length>1);
+  return !tokens.some(tok=>/[a-z]/.test(tok));
+}
+function isDivider(line){
+  if(/^[\s━─═\-_=·.]{3,}$/.test(line)) return true;   // linha só de traços (━━━), que toda loja usa como separador
+  return /linha (redmi|poco|realme|hotwav|xiaomi)|tablets|smartwatch|🎧|fones|carregadores|acess[oó]rios|🔥\s*(realme|xiaomi|hotwav|oukitel|go mi|poco)\b|a series|c series|m series|x series|f series|\d+ series/i.test(line);
+}
+// Lê o texto de UMA loja e devolve os registros (modelo, preço, cor, condição, loja, telefone).
+// ---------- validação automática ----------
+// O parser não deixa dado errado sair: preço absurdo, nome com lixo de condição,
+// ou condição Lacrado numa linha que fala CPO/vitrine/swap/seminovo.
+// O registro errado é descartado (não entra nas listas nem no site) e o problema
+// vai pra lista de problemas — o bot publica no dados.json pra Joia ver e corrigir,
+// sem o Walter precisar revisar tudo.
+let problemasValidacao=[];
+export function pegarProblemasValidacao(){ const p=problemasValidacao; problemasValidacao=[]; return p; }
+function validarRegistros(records){
+  const validos=[];
+  for(const r of records){
+    const nome=String(r.name||'').toLowerCase();
+    const raw=String(r.raw||'').toLowerCase();
+    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome);
+    const precoMin=ehAparelho?300:20;
+    if(!(r.price>=precoMin && r.price<=30000)){ problemasValidacao.push(`preço absurdo R$${r.price} — ${r.name} (${r.store||'?'})`); continue; }
+    if(!nome.trim()){ problemasValidacao.push(`sem modelo — preço R$${r.price} (${r.store||'?'})`); continue; }
+    if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)){ problemasValidacao.push(`nome com lixo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
+    if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)){ problemasValidacao.push(`condição errada (Lacrado mas a linha fala usado/CPO) "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
+    validos.push(r);
+  }
+  return validos;
+}
+
+function parseLoja(text, store, contact){
+  // "14 128cpo" / "15 256cpo" — o "cpo" grudado no número é CPO, não Lacrado.
+  // Normaliza pra "128GB CPO" pra condição, nome e armazenamento lerem certo.
+  text=String(text||'').replace(/(\d+)\s*cpo\b/gi, '$1GB CPO');
+  let header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, pendingColors=[];
+  const flushPending=()=>{ if(pendingColors.length && header && headerPrice!=null){ for(const cc of pendingColors) records.push({...header,price:headerPrice,store,contact,cond:headerCond||'Lacrado',color:cc,raw:''}); pendingColors=[]; } };
+  const records=[];
+  for(let raw of String(text||'').split('\n')){
+    let line=raw.replace(/\s+$/,'');
+    if(!line.trim()) continue;
+    // linha só com telefone (ex.: "(11) 98765-4321") não é preço nem modelo
+    if(!/[a-zA-ZÀ-ÿ]/.test(line) && line.replace(/\D/g,'').length>=10) continue;
+    // "Lacrado" sozinho logo após um modelo é a condição DELE, não uma nova seção
+    if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim().replace(/^[*\s]+|[*\s]+$/g,''))){
+      const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
+    }
+    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
+    // divisor só de traços (━━━) separa modelos DENTRO da mesma seção — não zera a seção
+    // (ex.: "IPHONES SEMINOVOS" com ━━━ entre cada modelo). Só um divisor de marca/tipo zera.
+    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
+    let prices=extractPrices(line);
+    const pp=firstPricePos(line);
+    const modelSrc=(pp!=null)?line.slice(0,pp):line;
+    const model=parseModel(modelSrc);
+    // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
+    // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
+    // linha de bateria ("🔋bateria 100", "🔋 100", "🪫90") NÃO é preço: o "100" não pode virar R$ 100
+    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line)){
+      const m3=line.match(/(?<![\d.,\/A-Za-z])(\d{3})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/);
+      if(m3) prices=[+m3[1]];
+    }
+    const novoProduto = line.includes('♻') ||
+      /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
+    if(novoProduto && !model){ flushPending(); header=null; headerCond=null; headerPrice=null; continue; }
+    const lc=lineCond(line);
+    const colsLine=detectColors(line, model?model.name:(header?header.name:null));
+    // linha que é só o nome da loja (ex.: rodapé "📞 PRATA CELL") não é cor — "Prata" não vira oferta
+    const txtLimpo=clean(line).toLowerCase().replace(/\s+/g,' ').trim();
+    const ehRodape=!!store && txtLimpo===String(store).toLowerCase().trim();
+    if(model && prices.length){
+      const cond=lc || (secBrand===model.brand?section:null) || 'Lacrado';
+      const cs=colsLine.length?colsLine:[null];
+      for(const p of prices) for(const cc of cs) records.push({...model,price:p,store,contact,cond,color:cc,raw:line.trim()});
+      flushPending(); header=model; headerCond=cond; headerPrice=prices[0]; headerPriceFromModel=true; pendingColors=[];
+    } else if(model && !prices.length){
+      flushPending(); header=model; headerCond=lc || (secBrand===model.brand?section:null) || 'Lacrado'; headerPrice=null; headerPriceFromModel=false; pendingColors=[];
+    } else if(prices.length && header && soContinuacao(modelSrc)){
+      const cond=lc || headerCond || 'Lacrado';
+      headerPrice=prices[0]; headerPriceFromModel=false;
+      // "(CAIXA ABERTA)" vale só pra essa oferta, não contamina as próximas cores do modelo
+      if(!/caixa\s*aberta/i.test(line)) headerCond=cond;
+      // a cor da linha soma às pendentes (não escolhe uma ou outra): evita perder a cor
+      // quando o preço anterior veio com erro de digitação (ex.: CELL CENTER "R$ 8.8650")
+      const cols=[...pendingColors];
+      for(const cc of colsLine) if(cc && !cols.includes(cc)) cols.push(cc);
+      if(!cols.length) cols.push(null);
+      // capacidade na linha do preço (ex.: "▪️ 256GB — R$ 4.100" sob "MacBook Pro M1"): vale pra essa oferta
+      const sp=(!header.storage || !header.ram) ? parseSpecs(modelSrc) : {storage:null,ram:null};
+      const stor=header.storage || sp.storage, ram=header.ram || sp.ram;
+      for(const p of prices) for(const cc of cols) records.push({...header,price:p,store,contact,cond,storage:stor,ram,color:cc,raw:line.trim()});
+      pendingColors=[];
+    } else if(!prices.length && colsLine.length && header && !ehRodape && headerPrice!=null && headerPriceFromModel){
+      for(const cc of colsLine) records.push({...header,price:headerPrice,store,contact,cond:lc||headerCond||'Lacrado',color:cc,raw:line.trim()});
+    } else if(!prices.length && colsLine.length && header && !ehRodape){
+      // cor sem preço na linha: vale pro preço da próxima linha (ex.: "🩵 TEAL" / "💙 ULTRAMARINE" / "R$ 4.350",
+      // ou o formato do Gustavo: cor depois de um preço, com o preço dela na linha seguinte)
+      for(const cc of colsLine) if(!pendingColors.includes(cc)) pendingColors.push(cc);
+    } else if(!prices.length && lc && header){
+      headerCond=lc;
+    }
+  }
+  return validarRegistros(records);
+}
+
+function brl(v){ return 'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
+  .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
+  .replace(/Ipad/,'iPad').replace(/Macbook/,'MacBook').replace(/Airpods/,'AirPods')
+  .replace(/5g/i,'5G').replace(/Nfc/i,'NFC'); }
+function formatarFone(c){
+  const d=String(c||'').replace(/\D/g,'');
+  if(!d) return '';
+  if(d.startsWith('55') && (d.length===12||d.length===13)){
+    const ddd=d.slice(2,4), resto=d.slice(4);
+    return resto.length===9 ? `(${ddd}) ${resto.slice(0,5)}-${resto.slice(5)}` : `(${ddd}) ${resto.slice(0,4)}-${resto.slice(4)}`;
+  }
+  return '+'+d;
+}
+function storNum(s){ if(!s) return 0; const m=s.match(/(\d+)(TB|GB)/i); if(!m) return 0; return (+m[1])*(/tb/i.test(m[2])?1024:1); }
+function modeloNum(name){ const m=String(name).match(/iphone\s+(1[1-8])/); return m?+m[1]:99; }
+function varianteRank(name){
+  const n=' '+String(name).toLowerCase()+' ';
+  if(/pro max/.test(n)) return 5;
+  if(/\bpro\b/.test(n)) return 4;
+  if(/\bplus\b/.test(n)) return 2;
+  if(/\bmini\b/.test(n)) return 3;
+  if(/\bair\b/.test(n)) return 1;
+  if(/16e/.test(n)) return 6;
+  return 0;
+}
+function ordenarGrupos(a,b){
+  return modeloNum(a.name)-modeloNum(b.name) || varianteRank(a.name)-varianteRank(b.name)
+    || a.name.localeCompare(b.name) || storNum(a.storage)-storNum(b.storage);
+}
+
+// lojas: objeto {chave: {store, contact, text}} ou array [{store, contact, text}]
+// agrupa os iPhones lacrados por modelo+armazenamento (base da Lista 1, da Lista 2 e dos alertas)
+function gruposIphone(lojas){
+  const lista=Array.isArray(lojas) ? lojas : Object.values(lojas||{});
+  let recs=[];
+  for(const l of lista) recs.push(...parseLoja(l.text, l.store, l.contact));
+  // só iPhone lacrado
+  recs=recs.filter(r=>r.brand==='iphone' && r.cond==='Lacrado');
+  if(!recs.length) return null;
+  const map=new Map();
+  for(const r of recs){
+    const k=r.name+' | '+(r.storage||'?');
+    if(!map.has(k)) map.set(k,[]);
+    map.get(k).push(r);
+  }
+  return [...map.entries()].map(([k,rs])=>{
+    rs.sort((a,b)=>a.price-b.price);
+    return {key:k, name:rs[0].name, storage:rs[0].storage, offers:rs, min:rs[0].price};
+  }).sort(ordenarGrupos);
+}
+// menor preço por modelo+armazenamento+cor (mesma base da Lista 1) — usado p/ alertas de mudança de preço
+export function menoresPrecos(lojas){
+  const grupos=gruposIphone(lojas);
+  if(!grupos) return [];
+  const out=[];
+  for(const g of grupos){
+    const porCor=new Map();
+    for(const o of g.offers){
+      const cor=o.color||'';
+      if(!porCor.has(cor) || o.price<porCor.get(cor).price || (o.price===porCor.get(cor).price && o.contact && !porCor.get(cor).contact)) porCor.set(cor,o);
+    }
+    const cores=[...porCor.entries()].sort((a,b)=>a[1].price-b[1].price);
+    const comCor=cores.filter(([cor])=>cor);
+    const titulo=(cor)=> (titleCase(g.name)+' '+(g.storage||'')+' '+cor).replace(/\s+/g,' ').trim();
+    if(comCor.length){
+      for(const [cor,o] of comCor)
+        out.push({titulo:titulo(cor), nome:titleCase(g.name), storage:g.storage||'', cor, preco:o.price, loja:o.store||'', contact:o.contact||''});
+    } else {
+      const o=cores[0][1];
+      out.push({titulo:titulo(''), nome:titleCase(g.name), storage:g.storage||'', cor:'', preco:o.price, loja:o.store||'', contact:o.contact||''});
+    }
+  }
+  return out;
+}
+export function gerarListas(lojas, margem=50){
+  const grupos=gruposIphone(lojas);
+  if(!grupos) return null;
+
+  const agora=new Date();
+  const data=agora.toLocaleDateString('pt-BR');
+  const hora=agora.toTimeString().slice(0,5);
+
+  // ---- Lista 1: interna, menor preço POR COR + loja + telefone ----
+  // igual à Lista 2 (uma linha por cor), mas com a loja e o telefone de quem tem
+  // aquela cor mais barata — e sem a margem (a margem é só pro cardápio do cliente)
+  let l1=`📱 MENORES PREÇOS — IPHONES LACRADOS\n🗓️ ${data} — ${hora} • controle interno\n`;
+  for(let gi=0; gi<grupos.length; gi++){
+    const g=grupos[gi];
+    if(gi>0) l1+='\n';   // linha em branco entre um modelo e outro (igual à Lista 2, pra facilitar a leitura)
+    const porCor=new Map();
+    for(const o of g.offers){
+      const cor=o.color||'';
+      if(!porCor.has(cor) || o.price<porCor.get(cor).price || (o.price===porCor.get(cor).price && o.contact && !porCor.get(cor).contact)) porCor.set(cor,o);
+    }
+    const cores=[...porCor.entries()].sort((a,b)=>a[1].price-b[1].price);
+    const comCor=cores.filter(([cor])=>cor);
+    const titulo=(cor)=> (titleCase(g.name)+' '+(g.storage||'')+' '+cor).replace(/\s+/g,' ').trim();
+    if(comCor.length){
+      for(const [cor,o] of comCor){
+        const fone=formatarFone(o.contact);
+        l1+=`\n• ${titulo(cor)} — ${brl(o.price)} — ${o.store||'—'}${fone?(' '+fone):''}`;
+      }
+    } else {
+      const o=cores[0][1];
+      const fone=formatarFone(o.contact);
+      l1+=`\n• ${titulo('')} — ${brl(o.price)} — ${o.store||'—'}${fone?(' '+fone):''}`;
+    }
+  }
+
+  // ---- Lista 2: cardápio p/ cliente, menor preço POR COR, +margem, sem loja ----
+  let l2=`📱 IPHONES LACRADOS\n🗓️ ${data} — ${hora}\n`;
+  for(const g of grupos){
+    l2+=`\n*${titleCase(g.name)} ${g.storage||''}*\n`;
+    const porCor=new Map();
+    for(const o of g.offers){
+      const cor=o.color||'';
+      if(!porCor.has(cor) || o.price<porCor.get(cor).price) porCor.set(cor,o);
+    }
+    const cores=[...porCor.entries()].sort((a,b)=>a[1].price-b[1].price);
+    const comCor=cores.filter(([cor])=>cor);
+    if(comCor.length){
+      // tem cor: o cardápio é por cor; a linha sem cor é só o preço do cabeçalho, não entra
+      for(const [cor,o] of comCor) l2+=`• ${cor} — ${brl(o.price+margem)}\n`;
+    } else {
+      l2+=`• ${brl(cores[0][1].price+margem)}\n`;
+    }
+  }
+  l2+=`\nConsulte a disponibilidade antes de fechar.`;
+
+  return {lista1:l1, lista2:l2, modelos:grupos.length, ofertas:grupos.reduce((s,g)=>s+g.offers.length,0), geradoEm:new Date().toISOString()};
+}
+export { parseLoja, brl, formatarFone };

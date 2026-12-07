@@ -518,9 +518,11 @@ function validarRegistros(records){
   for(const r of records){
     const nome=String(r.name||'').toLowerCase();
     const raw=String(r.raw||'').toLowerCase();
-    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome);
+    const ehAcessorio=/\bcabo\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
+    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome) && !ehAcessorio;
     const precoMin=ehAparelho?300:20;
-    if(!(r.price>=precoMin && r.price<=30000)){ problemasValidacao.push(`preço absurdo R$${r.price} — ${r.name} (${r.store||'?'})`); continue; }
+    const precoMax=/macbook|mac studio|\bimac\b/.test(nome)?60000:30000;
+    if(!(r.price>=precoMin && r.price<=precoMax)){ problemasValidacao.push(`preço absurdo R$${r.price} — ${r.name} (${r.store||'?'})`); continue; }
     if(!nome.trim()){ problemasValidacao.push(`sem modelo — preço R$${r.price} (${r.store||'?'})`); continue; }
     if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)){ problemasValidacao.push(`nome com lixo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)){ problemasValidacao.push(`condição errada (Lacrado mas a linha fala usado/CPO) "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }

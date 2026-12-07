@@ -537,6 +537,7 @@ function parseModel(line){
   else if(/magic\s*mouse|\bmouse\b/.test(low)) brand='mouse';
   else if(/air\s?pods?/.test(low)) brand='airpods';                       // AirPods (aceita "air pods")
   else if(/\bimac\b/.test(low)) brand='imac';
+  else if(/\binstinct\b/.test(low)) brand='garmin';
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
@@ -549,7 +550,8 @@ function parseModel(line){
     if([8,12,16,24,32,36].includes(sv) && /GB$/i.test(storage)){ ram=storage; storage=null; }
   }
   const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
-  const name=canonicalName(cleanName(nameSrc), brand);
+  let name=canonicalName(cleanName(nameSrc), brand);
+  if(brand==='garmin' && name && !name.startsWith('garmin')) name='garmin '+name;
   if(!name) return null;
   if(name.split(' ').length>5) return null;
   if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")
@@ -942,13 +944,16 @@ function parse(text){
     if(novoProduto && !model){
       // linha de especificação do modelo atual (ex.: "(13 polegadas/16ram)"): não é produto novo,
       // é a RAM/tela do MacBook/iPad da linha anterior — junta no header em vez de zerar
-      const ehSpec=/\(\s*\d{1,2}\s*(?:polegadas?|pol\.?|inch(?:es)?)\s*\/\s*\d{1,2}\s*ram\s*\)/i.test(line) || /\b\d{1,2}\s*ram\b/i.test(line);
+      const ehSpec=/\(\s*\d{1,2}\s*(?:polegadas?|pol\.?|inch(?:es)?)\s*\/\s*\d{1,2}\s*ram\s*\)/i.test(line) || /\b\d{1,2}\s*ram\b/i.test(line) || /^\(?\s*\d{2}\s*mm\s*\)?$/i.test(line.trim());
       if(ehSpec && header){
         const sp2=parseSpecs(line);
         if(sp2.ram && !header.ram) header.ram=sp2.ram;
         if(sp2.storage && !header.storage) header.storage=sp2.storage;
         const sz2=parseSize(line);
         if(sz2 && !header.size) header.size=sz2;
+        // tamanho de relógio numa linha só, ex.: "(43mm)" sob "Garmin f 70": junta no nome (igual "garmin venu4 41mm")
+        const mMm=line.match(/\(?\s*(\d{2})\s*mm\s*\)?/i);
+        if(mMm && !/\b\d{2}\s*mm\b/i.test(header.name)) header.name=header.name+' '+mMm[1]+'mm';
         continue;
       }
       flushPending(); header=null; headerCond=null; headerPrice=null; continue;

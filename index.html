@@ -397,7 +397,7 @@ const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
   'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
-const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine',
+const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
@@ -538,7 +538,7 @@ function lineCond(line){
   const l=line.toLowerCase();
   if(/r[eé]plica/.test(l)) return 'Réplica';
   if(/\bcpo\b/.test(l)) return 'CPO';
-  if(/semi\s?novo|seminovo|\bswap\b|usad[oa]s?|marca de uso|vitrine|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
+  if(/semi\s?novo|seminovo|\bswap\b|usad[oa]s?|marca de uso|vitrin|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
   // "não ativado" NÃO força Lacrado: seminovo também pode nunca ter sido ativado (vitrine, garantia).
   // Sem seção, o padrão já é Lacrado; com seção Seminovo, a seção vence.
   if(/ativad[oa]/.test(l) && !/n[aã]o\s+ativad/.test(l)) return 'Seminovo';
@@ -553,8 +553,8 @@ function isSectionCond(line){
   const l=line.toLowerCase();
   // linha que já traz capacidade/modelo é um APARELHO, não um cabeçalho de seção (ex.: "iPhone 16 256GB CPO")
   const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
-  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
-  if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
+  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrin|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
+  if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrin)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
   return null;
 }
 function sectionBrandOf(line){ const l=line.toLowerCase(); if(/macbooks?/.test(l)) return 'macbook'; if(/ipads?/.test(l)) return 'ipad'; if(/apple\s*watch|\bwatch\b/.test(l)) return 'watch'; if(/iphones?/.test(l)) return 'iphone'; return 'iphone'; }
@@ -839,7 +839,7 @@ function soContinuacao(line){
   t=t.replace(/\b\d+[.,]?\d*\s*(gb|tb|gigas?|mah|w)\b/g,' ');           // capacidades/bateria
   t=t.replace(/\b\d{1,2}\s*ram\b/g,' ').replace(/\bram\b/g,' ');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
-  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*|ativad[oa]|seminovo\w*|\bcpo\b|\bswap\b|vitrine|usado|caixa\s*aberta/g,' ');
+  t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*|ativad[oa]|seminovo\w*|\bcpo\b|\bswap\b|vitrin\w*|usado|caixa\s*aberta/g,' ');
   for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');
   t=t.replace(/\bcaixa\s*aberta\b/g,' ').replace(/\bcaixa\b/g,' ').replace(/\baberta\b/g,' ');       // cores (mesmo grudadas)
   // sobra algum TOKEN com letra (nome de outro aparelho, ex.: "A50", "note 60x")? então NÃO é continuação.

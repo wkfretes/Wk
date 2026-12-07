@@ -464,7 +464,7 @@ function cleanName(text){
   n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
   n=n.replace(/\bativad[oa]\b/g,' ');
   n=n.replace(/\bn[aã]o\b/g,' '); // resto de "não ativado": sem isso o "ã" vira espaço no final e "não" vira "n o" no nome
-  n=n.replace(/\b(1[1-8])\s+e\b/g,'$1e '); // "iphone 17 e" é o modelo 17e — gruda o "e" antes do NOISE tirar o "e" sozinho
+  n=n.replace(/\b(1[1-8])\s+e\b(?!\s*\d+\s*(?:gb|tb)\b)/g,'$1e '); // "iphone 17 e" é o modelo 17e — gruda o "e" antes do NOISE tirar o "e" sozinho; mas "17 e 256gb" é "17 E 256GB" (o "e" é conjunção, não modelo)
   for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
   n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');

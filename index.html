@@ -847,6 +847,24 @@ function soContinuacao(line){
   const tokens=t.replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(tk=>tk.length>1);
   return !tokens.some(tok=>/[a-z]/.test(tok));
 }
+// Validação automática (mesma do listas.js): não deixa dado errado aparecer no site.
+// Preço absurdo, nome com lixo de condição, ou Lacrado numa linha que fala CPO/vitrine/swap/seminovo.
+function validarRegistros(records){
+  const validos=[];
+  for(const r of records){
+    const nome=String(r.name||'').toLowerCase();
+    const raw=String(r.raw||'').toLowerCase();
+    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome);
+    const precoMin=ehAparelho?300:20;
+    if(!(r.price>=precoMin && r.price<=30000)) continue;
+    if(!nome.trim()) continue;
+    if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)) continue;
+    if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)) continue;
+    validos.push(r);
+  }
+  return validos;
+}
+
 function parse(text){
   // "14 128cpo" / "15 256cpo" — o "cpo" grudado no número é CPO, não Lacrado.
   // Normaliza pra "128GB CPO" pra condição, nome e armazenamento lerem certo.
@@ -933,7 +951,7 @@ function parse(text){
     }
   }
   DETECTED_CONTACTS=contacts;
-  return records;
+  return validarRegistros(records);
 }
 
 /* ---------- ESTADO / UI ---------- */

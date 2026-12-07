@@ -881,7 +881,8 @@ function parse(text){
     const model=parseModel(modelSrc);
     // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
     // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
-    if(!prices.length && !model && header){
+    // linha de bateria ("🔋bateria 100", "🔋 100", "🪫90") NÃO é preço: o "100" não pode virar R$ 100
+    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line)){
       const m3=line.match(/(?<![\d.,\/A-Za-z])(\d{3})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/);
       if(m3) prices=[+m3[1]];
     }

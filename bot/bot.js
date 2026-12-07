@@ -1,0 +1,531 @@
+// bot.js — escuta os grupos do WhatsApp e PUBLICA o banco (dados.json) no seu GitHub.
+// O GitHub Pages serve o dados.json pro site, que atualiza sozinho — acessível de qualquer lugar.
+// Roda num PC que fica ligado.
+//
+// ⚠️ Usa biblioteca não-oficial (Baileys): pode violar os Termos do WhatsApp e banir o número.
+// Use SOMENTE um número dedicado. O bot só ESCUTA o WhatsApp — não envia nada por lá.
+
+import './silence.js';   // PRIMEIRO de todos: silencia o ruído "Bad MAC" da libsignal
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion }
+  from '@whiskeysockets/baileys';
+import qrcode from 'qrcode-terminal';
+import pino from 'pino';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { execFile } from 'child_process';
+import { gerarListas, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao } from './listas.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATE = path.join(__dirname, 'estado.json');
+
+// ---------- CONFIG ----------
+let CFG;
+try { const raw=fs.readFileSync(path.join(__dirname,'config.json'),'utf8').replace(/^\uFEFF/,''); CFG = JSON.parse(raw); }
+catch(e) { console.error('❌ Erro no config.json:', e.message, '— confira vírgulas e aspas (o arquivo existe, mas o JSON está inválido).'); process.exit(1); }
+for (const k of ['github_token','github_owner','github_repo']) {
+  if (!CFG[k] || String(CFG[k]).includes('COLE_')) { console.error(`❌ Preencha "${k}" no config.json.`); process.exit(1); }
+}
+const BRANCH = CFG.github_branch || 'main';
+const GH_PATH = CFG.github_path || 'dados.json';
+const GRUPOS_ALVO = CFG.grupos_alvo || [];
+const MIN_INTERVALO_MS = (CFG.minutos_entre_envios || 3) * 60 * 1000;
+const GRUPO_DESTINO_NOME = CFG.grupo_destino || 'lista de transmissão';
+const MARGEM_VENDA = (CFG.margem_venda ?? 50);
+const PUBLICAR_LISTAS = CFG.publicar_listas !== false;
+const HORARIOS_LISTAS = CFG.horarios_listas || ['11:00','12:00','15:00'];
+const API = `https://api.github.com/repos/${CFG.github_owner}/${CFG.github_repo}/contents/${encodeURIComponent(GH_PATH).replace(/%2F/g,'/')}`;
+// ----------------------------
+
+// data LOCAL (não UTC) — importante para o reset das 23:00 bater com o horário daqui
+function hoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+let estado = (()=>{ try{ const e=JSON.parse(fs.readFileSync(STATE,'utf8'));
+  const ultimas=e.ultimasListas||null; // o que já foi enviado fica lembrado mesmo após reinício
+  if(e.dia!==hoje()) return {dia:hoje(),lojas:{},ultimasListas:ultimas,ultimoReset:null};
+  for(const k in (e.lojas||{})){ const c=e.lojas[k].contact; if(c && !ehFoneValido(c)) e.lojas[k].contact=''; } // tira LID/ número quebrado
+  const lojasLimpas=dedupLojasMap(e.lojas||{}); // mesma lista chegada 2x (LID + telefone) vira uma loja só
+  return {dia:e.dia, lojas:lojasLimpas, ultimasListas:ultimas, ultimoReset:e.ultimoReset||null}; }catch{ return {dia:hoje(),lojas:{},ultimasListas:null,ultimoReset:null}; } })();
+function salvarEstado(){ try{ fs.writeFileSync(STATE, JSON.stringify(estado)); }catch{} }
+
+// ---------- CONTATOS PADRÃO (contatos.json) ----------
+// Números que o Walter salvou no painel do site. O bot não enxerga o painel
+// (fica só no navegador dele), então o contatos.json deixa esses números como
+// padrão: quando o WhatsApp não entrega o telefone (LID), o bot usa o daqui.
+// Formato: { "NOME DA LOJA": "5511999999999" } — só dígitos, com DDI.
+// A chave é o nome da loja; a comparação ignora acento, maiúscula e pontuação.
+// Pra mudar um número, edita o contatos.json e reinicia o bot (não precisa mexer no código).
+let CONTATOS = {};
+try { CONTATOS = JSON.parse(fs.readFileSync(path.join(__dirname, 'contatos.json'), 'utf8')); } catch {}
+function normContato(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+function contatoPadrao(nome){
+  const n = normContato(nome);
+  for (const [k, v] of Object.entries(CONTATOS)){
+    if (normContato(k) === n){ const d = soDigitos(v); if (d && ehFoneValido(d)) return d; }
+  }
+  return '';
+}
+// aplica os contatos padrão às lojas que já estão no estado.json.
+// O contatos.json manda: se tem número pra loja, ele vale (corrige número velho/errado).
+// Loja fora do contatos.json mantém o número que já tinha (ex.: o que o WhatsApp entregou).
+function aplicarContatos(){ for (const k in estado.lojas){ const e = estado.lojas[k]; const c = contatoPadrao(e.store); if (c) e.contact = '+'+c; } }
+aplicarContatos(); salvarEstado();
+// ------------------------------------------------------
+
+// ---------- APELIDOS DE LOJA (apelidos.json) ----------
+// "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
+// que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO
+// junta os textos — só passa a mostrar o nome certo no site e nas listas.
+// Formato: { "LOJA 0742": "HM COMPANY" } — a chave é o nome que aparece hoje.
+// Pra ligar outra duplicada, adiciona uma linha aqui e reinicia o bot.
+// (Roda DEPOIS de aplicarContatos de propósito: a 0742 continua sem telefone
+// próprio, senão o bot confundiria a lista dela com a da HM.)
+let APELIDOS = {};
+try { APELIDOS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apelidos.json'), 'utf8')); } catch {}
+function apelido(nome){
+  const n = normContato(nome);
+  for (const [k, v] of Object.entries(APELIDOS)){
+    if (normContato(k) === n) return String(v||'').trim();
+  }
+  return '';
+}
+// renomeia as lojas que já estão no estado.json (sem apagar a lista delas)
+function aplicarApelidos(){ for (const k in estado.lojas){ const e = estado.lojas[k]; const a = apelido(e.store); if (a) e.store = a; } }
+aplicarApelidos(); salvarEstado();
+// ------------------------------------------------------
+
+function pareceLista(t){
+  const precos=(t.match(/R\$|💰|💸|💲|\d{3,}\s*\$|\$\s*\d{3,}/g)||[]).length;
+  if(precos<2) return false;   // formato HM usa 1 preço por modelo (cores herdam) — poucos marcadores
+  // ignora promo/afiliado (links de marketplace, cupom, anúncio)
+  if(/meli\.la|mercado\s*livre|mercadolivre|amzn\.|amazon\.|shopee|magalu|magazine\s*você|\bcupom\b|an[uú]ncio|use o cupom|frete gr[aá]tis|link na bio|afiliad/i.test(t)) return false;
+  // precisa ter preço de APARELHO de verdade (>= R$300) — descarta anúncio de película/acessório (R$12, R$20)
+  const nums=[...t.matchAll(/(?:R\$|💰|💸|💵|💲)\s*[:：]?\s*\*?\s*(\d[\d.,]*)|(\d[\d.,]*)\s*\*?\s*(?:💸|💵|💲|💰|R\$)|(?<![\d.,\/])(\d{4,5})(?![\d.,])/g)]
+    .map(mm=>{ let s=(mm[1]||mm[2]||mm[3]||'').replace(/[^\d.,]/g,'').replace(/[.,]\d{2}$/,'').replace(/[.,]/g,''); return parseInt(s,10)||0; });
+  if(!nums.some(n=>n>=300 && n<=60000)) return false;
+  // tem que ser claramente uma lista de CELULAR
+  const marca=/\b(iphone|redmi|poco|realme|galaxy|samsung|xiaomi|hotwav|motorola|macbook|ipad|airpods|apple\s*watch|kingkong|cubot|cpo|swap|lacrad|seminovo)\b/i.test(t);
+  const armaz=(t.match(/\b(32|64|128|256|512)\s*gb\b|\b1\s*tb\b/gi)||[]).length;
+  const promax=(t.match(/pro\s*max|\bpro\b|\bplus\b/gi)||[]).length;
+  if(precos>=4) return marca || armaz>=3 || promax>=2;
+  return marca && (armaz>=1 || promax>=1);   // poucos preços: exige marca E capacidade/pro (evita conversa solta)
+}
+function textoDaMensagem(m){ const msg=m.message||{};
+  return msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || ''; }
+function soDigitos(s){ return (s||'').replace(/\D/g,''); }
+
+// --- telefone válido (BR OU estrangeiro). Aceita 8–13 dígitos; o LID (14+) é rejeitado. ---
+function ehFoneValido(d){ d=soDigitos(d); return d.length>=8 && d.length<=13; }
+
+// --- duplicata de loja: o mesmo fornecedor pode chegar 2x, uma vez com o número
+// e outra com o LID (código interno do WhatsApp, sem nome), ou com o texto idêntico.
+// Mesma loja = mesmo telefone, ou texto idêntico. Guarda uma vez só, com o nome
+// real (não o "Loja 1234") e o telefone, pra não duplicar no site e nas listas.
+function mesmoNome(a,b){ return String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase(); }
+function ehFallbackLoja(s){ return /^loja \d{4}$/i.test(String(s||'').trim()); }
+function chaveDaLoja(senderRaw, tel, texto, nome){
+  const telD=tel?soDigitos(tel):'';
+  for(const [k,v] of Object.entries(estado.lojas)){
+    if(telD && v.contact && soDigitos(v.contact)===telD){
+      if(v.text===texto || mesmoNome(v.store,nome) || ehFallbackLoja(v.store) || ehFallbackLoja(nome)) return k;
+    }
+  }
+  for(const [k,v] of Object.entries(estado.lojas)){ if(v.text===texto) return k; }
+  return telD || senderRaw;
+}
+function dedupLojasMap(lojas){
+  const out={};
+  for(const [k,v] of Object.entries(lojas||{})){
+    if(!v || typeof v!=='object') continue;
+    const telD=soDigitos(v.contact||'');
+    let alvo=null;
+    for(const [k2,v2] of Object.entries(out)){
+      if(telD && v2.contact && soDigitos(v2.contact)===telD && (v2.text===v.text || mesmoNome(v2.store,v.store) || ehFallbackLoja(v2.store) || ehFallbackLoja(v.store))) { alvo=k2; break; }
+    }
+    if(!alvo){ for(const [k2,v2] of Object.entries(out)){ if(v2.text===v.text){ alvo=k2; break; } } }
+    if(alvo){
+      const a=out[alvo];
+      if(ehFallbackLoja(a.store) && !ehFallbackLoja(v.store)) a.store=v.store;
+      if(!a.contact && v.contact) a.contact=v.contact;
+      if((v.at||0)>(a.at||0)){ a.text=v.text; a.at=v.at; }
+    } else out[k]={...v};
+  }
+  return out;
+}
+
+// O WhatsApp identifica quem posta por "LID" (id interno), não pelo número.
+// Aqui a gente só aceita números que vieram de uma fonte de TELEFONE de verdade (@s.whatsapp.net),
+// então o LID nunca entra — e o número já vem completo com DDI (55 do Brasil, 961 do Líbano, etc.).
+async function resolverNumeroReal(sock, m, grupoJid){
+  const part = m.key?.participant || m.participant || '';
+  const fones = [];
+  const addFone = v => { const s=''+(v||''); if(s.includes('@lid')) return;     // nunca aceita LID
+    const d=soDigitos((s.includes('@')?s.split('@')[0]:s)); if(d) fones.push(d); };
+  const souPhoneJid = v => { const s=''+(v||''); return s && (s.includes('@s.whatsapp.net') || !s.includes('@')); };
+  if(part.includes('@s.whatsapp.net')) addFone(part);        // já veio como telefone
+  if(souPhoneJid(m.key?.participantPn)) addFone(m.key.participantPn);
+  if(souPhoneJid(m.participantPn)) addFone(m.participantPn);
+  if(part.includes('@lid')){
+    try{ const lm=sock.signalRepository?.lidMapping;         // mapeia LID -> telefone real
+      if(lm?.getPNForLID){ const pn=await lm.getPNForLID(part); if(souPhoneJid(pn)) addFone(pn); } }catch{}
+    try{ const meta=await sock.groupMetadata(grupoJid);       // procura o remetente no grupo
+      const alvo=soDigitos(part.split('@')[0]);
+      for(const p of (meta?.participants||[])){
+        const ids=[p.id,p.lid].map(x=>soDigitos((x||'').split('@')[0]));
+        if(ids.includes(alvo) && souPhoneJid(p.id)) addFone(p.id); // p.id é o telefone; p.jid não existe no Baileys 7
+      }
+    }catch{}
+  }
+  for(const c of fones){ if(ehFoneValido(c)) return c; }     // número completo, do jeito que o WhatsApp tem (com DDI)
+  return '';
+}
+
+function montarBanco(){
+  const lojas=Object.values(estado.lojas);
+  const contacts={}; const partes=[];
+  const agora=new Date();
+  const dd=String(agora.getDate()).padStart(2,'0')+'/'+String(agora.getMonth()+1).padStart(2,'0');
+  const hhmm=agora.toTimeString().slice(0,5);
+  // lojas = NOMES distintos com oferta (o mesmo que o painel "Contatos das lojas" mostra).
+  // Antes contava entradas: Loja 0742 e HM COMPANY contavam 2, mas no painel são 1 só
+  // (a 0742 virou "HM COMPANY" pelo apelidos.json). Hasan e adm 7516 não contam:
+  // os textos deles não viram oferta nenhuma.
+  let lojasComOferta=0;
+  const nomesComOferta=new Set();
+  for(const l of lojas){
+    if(l.contact && ehFoneValido(l.contact)) contacts[(l.store||'LOJA').toUpperCase()]='+'+soDigitos(l.contact); // só telefone real (BR ou estrangeiro) vai pro site
+    partes.push(`[${dd}, ${hhmm}] ${l.store}:\n${l.text}`);
+    try{ if(parseLoja(l.text, l.store, l.contact).length>0){ lojasComOferta++; nomesComOferta.add(l.store||'LOJA'); } }catch{}
+  }
+  // Validação: registros errados já foram descartados pelo parser; os problemas
+  // vão pro dados.json pra Joia ver e corrigir (o Walter não precisa revisar).
+  const problemas=pegarProblemasValidacao();
+  if(problemas.length) console.log(`  ⚠️ validação: ${problemas.length} registro(s) descartado(s): ${problemas.join(' | ')}`);
+  return { updatedAt:new Date().toISOString(), combinedText:partes.join('\n\n\n'), contacts, lojas:nomesComOferta.size, problemas };
+}
+
+// ---------- publicar no GitHub ----------
+let shaAtual=null, dirty=false, ultimoEnvio=0, enviando=false;
+let sockGlobal=null, grupoDestinoJid=null, avisoGrupoJaDado=false;
+// restaura da última sessão: sem isso, todo reinício republicava as listas idênticas
+let ultLista1=estado.ultimasListas?.lista1||null, ultLista2=estado.ultimasListas?.lista2||null;
+
+// ---------- alertas de mudança de preço ----------
+// Quando chega uma lista nova e o MENOR preço de um modelo+cor muda, o bot avisa no
+// mesmo grupo das listas, com 2 mensagens: 1) alerta interno (com loja + telefone) e
+// 2) oferta pronta p/ postar pro cliente (mesmo esquema da Lista 2: +margem, sem loja).
+// As mudanças de 3 min são juntadas numa só mensagem, pra não virar spam.
+// Os alertas só começam DEPOIS da primeira lista do dia (11:00): a lista das 11:00 é o
+// preço de referência do dia; se o menor preço mudar depois disso, vira promoção e o
+// Walter posta a oferta. Antes das 11:00 as listas só formam a base, sem alertar.
+let ultimosPrecos=new Map(menoresPrecos(estado.lojas).map(e=>[e.titulo,e])); // base inicial: sem alerta p/ o que já estava aí
+let alertasPendentes=new Map(); // titulo -> mudança
+let timerAlertas=null;
+const ESPERA_ALERTA_MS=3*60*1000;
+function diffPrecos(antes, depois){
+  const mud=[];
+  for(const d of depois.values()){
+    const a=antes.get(d.titulo);
+    if(!a){ if(antes.size>0) mud.push({...d, tipo:'novo', precoAnt:null}); }
+    else if(a.preco!==d.preco) mud.push({...d, tipo:d.preco<a.preco?'caiu':'subiu', precoAnt:a.preco});
+  }
+  return mud;
+}
+function minutos(hhmm){ const p=String(hhmm||'11:00').split(':'); return (+p[0])*60+(+p[1]); }
+function checarMudancaPreco(){
+  try{
+    const depois=new Map(menoresPrecos(estado.lojas).map(e=>[e.titulo,e]));
+    const mud=diffPrecos(ultimosPrecos, depois);
+    ultimosPrecos=depois; // a base sempre atualiza, mesmo antes das 11:00
+    const agora=new Date();
+    const depoisDaPrimeira=agora.getHours()*60+agora.getMinutes()>=minutos(HORARIOS_LISTAS[0]);
+    if(!mud.length) return;
+    if(!depoisDaPrimeira){ console.log(`  (preço mudou antes da primeira lista do dia — sem alerta: ${mud.map(m=>m.titulo).join(', ')})`); return; }
+    for(const m of mud) alertasPendentes.set(m.titulo, m);
+    console.log(`  ⚠️ preço mudou: ${mud.map(m=>m.titulo+' '+m.tipo).join(', ')}`); agendarAlertas();
+  }catch(e){ console.log('  aviso ao checar mudança de preço:', e.message); }
+}
+function agendarAlertas(){
+  if(timerAlertas) return;
+  timerAlertas=setTimeout(()=>{ timerAlertas=null; enviarAlertas(); }, ESPERA_ALERTA_MS);
+}
+async function enviarAlertas(){
+  if(!alertasPendentes.size || !PUBLICAR_LISTAS || !sockGlobal) return;
+  const mud=[...alertasPendentes.values()]; alertasPendentes.clear();
+  const jid=await encontrarGrupoDestino(sockGlobal);
+  if(!jid){ console.log('  ⚠️ alerta de preço não enviado: grupo destino não encontrado.'); return; }
+  const agora=new Date();
+  const data=agora.toLocaleDateString('pt-BR');
+  const hora=agora.toTimeString().slice(0,5);
+  // a1: interno (não muda) — mostra caiu/subiu/novo com loja e telefone
+  let a1=`⚠️ ALERTA DE PREÇO\n🗓️ ${data} — ${hora}\n`;
+  for(const m of mud){
+    const seta=m.tipo==='caiu'?'📉':m.tipo==='subiu'?'📈':'🆕';
+    const precos=m.tipo==='novo'?brl(m.preco):`${brl(m.precoAnt)} → ${brl(m.preco)}`;
+    const fone=formatarFone(m.contact);
+    a1+=`\n${seta} ${m.titulo} — ${precos} — ${m.loja}${fone?(' '+fone):''}`;
+  }
+  // Cliente: preço que CAIU ou é NOVO vira OFERTA (promoção de verdade).
+  // Preço que SUBIU NÃO vira oferta — vira ALTERAÇÃO DE PREÇO.
+  const ofertas=mud.filter(m=>m.tipo!=='subiu');
+  const subidas=mud.filter(m=>m.tipo==='subiu');
+  let a2='';
+  if(ofertas.length){
+    a2=`📱 OFERTA!\n🗓️ ${data} — ${hora}\n`;
+    for(const m of ofertas) a2+=`\n• ${m.titulo} — ${brl(m.preco+MARGEM_VENDA)}`;
+    a2+=`\n\nConsulte a disponibilidade antes de fechar.`;
+  }
+  let a3='';
+  if(subidas.length){
+    a3=`📈 ALTERAÇÃO DE PREÇO\n🗓️ ${data} — ${hora}\n`;
+    for(const m of subidas) a3+=`\n• ${m.titulo} — ${brl(m.precoAnt+MARGEM_VENDA)} → ${brl(m.preco+MARGEM_VENDA)}`;
+    a3+=`\n\nConsulte a disponibilidade antes de fechar.`;
+  }
+  try{
+    ocupado=true;
+    await sockGlobal.sendMessage(jid, {text:a1});
+    await new Promise(r=>setTimeout(r, 1500));
+    if(a2){ await sockGlobal.sendMessage(jid, {text:a2}); await new Promise(r=>setTimeout(r, 1500)); }
+    if(a3){ await sockGlobal.sendMessage(jid, {text:a3}); }
+    console.log(`  ⚠️ ${mud.length} alerta(s) de preço enviado(s): ${mud.map(m=>m.titulo).join(', ')}`);
+  }catch(e){ console.log('  ❌ erro ao enviar alerta de preço:', e.message); }
+  finally{ ocupado=false; }
+}
+function zerarAlertas(){ // dia novo / reset das 23:00: a base recomeça, sem alertar o que já estava
+  ultimosPrecos=new Map(); alertasPendentes.clear();
+  if(timerAlertas){ clearTimeout(timerAlertas); timerAlertas=null; }
+}
+function normNome(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
+async function encontrarGrupoDestino(sock){
+  if(grupoDestinoJid) return grupoDestinoJid;
+  try{
+    const grupos=await sock.groupFetchAllParticipating();
+    const alvo=normNome(GRUPO_DESTINO_NOME);
+    const achados=[];
+    for(const [jid,g] of Object.entries(grupos||{})){
+      if(normNome(g.subject).includes(alvo)) achados.push({jid, subject:g.subject, n:(g.participants||[]).length});
+    }
+    // diagnóstico: mostra TODOS os grupos com esse nome, pra descobrir se mandou pro grupo errado
+    for(const a of achados) console.log(`  🔍 grupo parecido: "${a.subject}" (${a.n} pessoas) — ${a.jid}`);
+    if(!achados.length) console.log(`  🔍 nenhum grupo com "${GRUPO_DESTINO_NOME}" entre os ${Object.keys(grupos||{}).length} grupos do bot.`);
+    const exato=achados.find(a=>normNome(a.subject)===alvo);
+    const escolhido=exato || achados[0];
+    if(escolhido){ grupoDestinoJid=escolhido.jid;
+      console.log(`  🎯 grupo destino escolhido: "${escolhido.subject}" — ${escolhido.jid}`);
+      return escolhido.jid; }
+  }catch(e){ console.log('  aviso ao procurar o grupo destino:', e.message); }
+  return null;
+}
+// Publica as 2 listas no grupo destino, SÓ quando os menores preços mudaram.
+async function tentarPublicarListas(){
+  if(!PUBLICAR_LISTAS || !sockGlobal) return 'sem-conexao';
+  const res=gerarListas(estado.lojas, MARGEM_VENDA);
+  if(!res) return 'sem-lista'; // ainda não há iPhone lacrado nas listas
+  if(res.lista1===ultLista1 && res.lista2===ultLista2) return 'sem-mudanca'; // sem mudança: não spamma o grupo
+  const jid=await encontrarGrupoDestino(sockGlobal);
+  if(!jid){
+    if(!avisoGrupoJaDado){ avisoGrupoJaDado=true;
+      console.log(`  ⚠️ grupo "${GRUPO_DESTINO_NOME}" não encontrado — coloque o número do bot dentro dele e reinicie o bot.`); }
+    return 'sem-grupo';
+  }
+  try{
+    ocupado=true;
+    console.log(`  📤 enviando as 2 listas para ${jid} ...`);
+    const m1=await sockGlobal.sendMessage(jid, {text: res.lista1});
+    console.log(`  📤 lista 1 enviada, id: ${m1?.key?.id||'?'}`);
+    await new Promise(r=>setTimeout(r, 1500));
+    const m2=await sockGlobal.sendMessage(jid, {text: res.lista2});
+    console.log(`  📤 lista 2 enviada, id: ${m2?.key?.id||'?'}`);
+    ultLista1=res.lista1; ultLista2=res.lista2;
+    estado.ultimasListas={lista1:res.lista1, lista2:res.lista2}; salvarEstado(); // lembra no estado.json
+    console.log(`  📤 2 listas publicadas no grupo "${GRUPO_DESTINO_NOME}" (${res.modelos} modelos).`);
+    return 'publicado';
+  }catch(e){ console.log('  ❌ erro ao publicar as listas no grupo:', e.message); return 'erro'; }
+  finally{ ocupado=false; }
+}
+// Agendador: publica às 11:00, 12:00 e 15:00 (horário do PC), só se os preços mudaram.
+// Se o grupo não for achado ou o WhatsApp estiver fora nesse minuto, tenta de novo
+// no próximo ciclo de 30s, até o minuto passar — e tenta de novo no próximo horário.
+let ultimoHorarioListas=null;
+setInterval(async ()=>{
+  const agora=new Date();
+  const hhmm=String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
+  if(!HORARIOS_LISTAS.includes(hhmm)) return;
+  const chave=hoje()+' '+hhmm;
+  if(ultimoHorarioListas===chave) return;
+  const r=await tentarPublicarListas().catch(()=> 'erro');
+  if(r==='publicado' || r==='sem-mudanca' || r==='sem-lista') ultimoHorarioListas=chave;
+  else console.log(`  ⏰ ${hhmm} — listas não publicadas (${r}); tento de novo em 30s.`);
+}, 30000);
+dirty=true; // ao subir, publica o estado atual (limpa listas de dias anteriores se for um novo dia)
+const headers=()=>({ 'Authorization':'Bearer '+CFG.github_token, 'Accept':'application/vnd.github+json',
+  'User-Agent':'buscador-bot', 'X-GitHub-Api-Version':'2022-11-28' });
+
+async function pegarSha(){
+  try{ const r=await fetch(`${API}?ref=${BRANCH}`,{headers:headers()});
+    if(r.status===200){ const j=await r.json(); shaAtual=j.sha; }
+    else if(r.status===404){ shaAtual=null; }
+    else { console.log('aviso ao ler GitHub:', r.status, (await r.text()).slice(0,120)); }
+  }catch(e){ console.log('aviso de rede ao ler GitHub:', e.message); }
+}
+async function publicar(){
+  if(enviando) return; enviando=true;
+  try{
+    const db=montarBanco();
+    const content=Buffer.from(JSON.stringify(db),'utf8').toString('base64');
+    if(shaAtual===null) await pegarSha(); // tenta descobrir se já existe
+    const body={ message:`atualiza lista ${new Date().toLocaleString('pt-BR')}`, content, branch:BRANCH };
+    if(shaAtual) body.sha=shaAtual;
+    const r=await fetch(API,{method:'PUT',headers:headers(),body:JSON.stringify(body)});
+    if(r.ok){ const j=await r.json(); shaAtual=j.content?.sha||null; ultimoEnvio=Date.now(); dirty=false;
+      console.log(`  ✅ dados.json publicado no GitHub (${db.lojas} lojas, ${Object.keys(db.contacts).length} com telefone). Aparece no site em ~1-2 min.`);
+    } else {
+      const txt=await r.text();
+      if(r.status===409){ shaAtual=null; console.log('  conflito de versão, vou reler o sha e tentar no próximo ciclo'); }
+      else console.log('  ❌ GitHub recusou:', r.status, txt.slice(0,160));
+    }
+  }catch(e){ console.log('  ❌ erro ao publicar:', e.message); }
+  finally{ enviando=false; }
+}
+// ---------- ATUALIZAÇÃO AUTOMÁTICA (a Joia atualiza sem o Walter trocar arquivo) ----------
+// A Joia sobe os arquivos novos no GitHub (pasta bot/ do repo) e o bot baixa sozinho:
+// compara o conteúdo, valida (JSON tem que ser válido, JS tem que passar no node --check),
+// grava por cima e reinicia (o INICIAR.bat sobe ele de novo em 10s).
+// O site (index.html) NÃO passa por aqui — a Joia sobe direto no GitHub Pages.
+// Não reinicia no meio de um envio de lista/alerta: marca como pendente e reinicia
+// quando ficar livre. Se o download falhar, mantém os arquivos atuais e tenta depois.
+const ARQUIVOS_AUTO=['bot.js','listas.js','contatos.json','apelidos.json'];
+const URL_AUTO=(f)=>`https://raw.githubusercontent.com/${CFG.github_owner}/${CFG.github_repo}/${BRANCH}/bot/${f}`;
+let ocupado=false; // enviando lista/alerta agora
+let atualizacaoPendente=false;
+function nodeCheck(caminho){
+  return new Promise((res)=>{ execFile(process.execPath, ['--check', caminho], {timeout:15000}, (err)=>res(!err)); });
+}
+async function verificarAtualizacao(){
+  if(atualizacaoPendente) return; // já tem atualização esperando reinício
+  let mudou=[];
+  for(const nome of ARQUIVOS_AUTO){
+    let remoto;
+    try{
+      const r=await fetch(URL_AUTO(nome), {signal: AbortSignal.timeout(15000)});
+      if(!r.ok) continue; // arquivo ainda não está no GitHub: mantém o atual
+      remoto=await r.text();
+    }catch{ continue; } // sem rede: mantém o atual, tenta no próximo ciclo
+    let local='';
+    try{ local=fs.readFileSync(path.join(__dirname, nome), 'utf8'); }catch{}
+    if(remoto===local) continue;
+    let ok=false;
+    try{
+      if(nome.endsWith('.json')){ JSON.parse(remoto); ok=true; }
+      else if(nome.endsWith('.js')){
+        const tmp=path.join(__dirname, '.tmp-check-'+nome);
+        fs.writeFileSync(tmp, remoto);
+        ok=await nodeCheck(tmp);
+        try{ fs.unlinkSync(tmp); }catch{}
+      } else ok=true;
+    }catch{ ok=false; }
+    if(!ok){ console.log(`  ⚠️ atualização de ${nome} ignorada: arquivo inválido.`); continue; }
+    fs.writeFileSync(path.join(__dirname, nome), remoto);
+    mudou.push(nome);
+  }
+  if(!mudou.length) return;
+  console.log(`  🔄 arquivos atualizados: ${mudou.join(', ')} — reiniciando...`);
+  atualizacaoPendente=true;
+  if(!ocupado){ console.log('  🔄 reiniciando agora.'); process.exit(0); }
+  // se estiver enviando lista/alerta, o reinício acontece quando ficar livre (intervalo de 30s abaixo)
+}
+setInterval(()=>{ verificarAtualizacao().catch(()=>{}); }, 10*60*1000);
+setTimeout(()=>{ verificarAtualizacao().catch(()=>{}); }, 60*1000); // checa 1 min após subir
+// a cada 30s: se houve mudança e já passou o intervalo mínimo, publica
+setInterval(()=>{ if(atualizacaoPendente && !ocupado){ console.log('  🔄 reiniciando com os arquivos novos.'); process.exit(0); } if(dirty && Date.now()-ultimoEnvio>=MIN_INTERVALO_MS) publicar(); }, 30000);
+
+// reset diário às 23:00 (horário local): zera o buscador e só repovoa no dia seguinte
+// o dia do último reset fica salvo no estado.json — senão, reiniciar durante as 23h zerava tudo de novo
+let ultimoReset=estado.ultimoReset||null;
+setInterval(()=>{
+  const now=new Date();
+  if(now.getHours()===23 && ultimoReset!==hoje()){
+    ultimoReset=hoje();
+    estado={dia:hoje(),lojas:{},ultimasListas:estado.ultimasListas||null,ultimoReset:hoje()}; salvarEstado(); zerarAlertas(); // o reset zera as listas das lojas, NÃO o registro do que já foi enviado
+    dirty=true; publicar();
+    console.log('🧹 23:00 — buscador zerado. Aguardando as listas de amanhã.');
+  }
+}, 60000);
+
+// ---------- reconexão com backoff ----------
+// Se a reconexão falhar, tenta de novo com espera crescente (5s → 15s → 30s → 60s → 5 min)
+// e nunca engole o erro em silêncio. Sem isso, uma falha matava o bot sem ninguém perceber.
+const ATRASOS_RECONEXAO_MS=[5000,15000,30000,60000,300000];
+let tentativasReconexao=0, timerReconexao=null, reconectando=false;
+function agendarReconexao(motivo){
+  if(timerReconexao || reconectando) return; // já há uma tentativa agendada ou em andamento
+  const atraso=ATRASOS_RECONEXAO_MS[Math.min(tentativasReconexao, ATRASOS_RECONEXAO_MS.length-1)];
+  tentativasReconexao++;
+  console.log(`… tentando reconectar em ${Math.round(atraso/1000)}s (tentativa ${tentativasReconexao})${motivo?(' — '+motivo):''}`);
+  timerReconexao=setTimeout(()=>{
+    timerReconexao=null; reconectando=true;
+    main().catch(e=>{ console.error('❌ falha ao reconectar:', e); agendarReconexao(e?.message); })
+      .finally(()=>{ reconectando=false; });
+  }, atraso);
+}
+
+// ---------- WhatsApp ----------
+async function main(){
+  const { state, saveCreds } = await useMultiFileAuthState('auth');
+  const { version } = await fetchLatestBaileysVersion();
+  const sock = makeWASocket({ version, auth: state, logger: pino({ level:'silent' }), printQRInTerminal:false,
+    syncFullHistory:false, markOnlineOnConnect:false, shouldSyncHistoryMessage:()=>false });
+  sock.ev.on('creds.update', saveCreds);
+  sockGlobal=sock;
+
+  const nomeGrupo={};
+  async function grupoNome(jid){ if(nomeGrupo[jid]) return nomeGrupo[jid];
+    try{ const meta=await sock.groupMetadata(jid); nomeGrupo[jid]=meta.subject; return meta.subject; }catch{ return ''; } }
+
+  sock.ev.on('connection.update',(u)=>{
+    const { connection, lastDisconnect, qr } = u;
+    if(qr){ console.log('\n📲 WhatsApp do número dedicado → Aparelhos conectados → Conectar um aparelho → escaneie:\n'); qrcode.generate(qr,{small:true}); }
+    if(connection==='open'){ tentativasReconexao=0; console.log('✅ WhatsApp conectado. Escutando as listas…\n'); pegarSha(); }
+    if(connection==='close'){
+      const code=lastDisconnect?.error?.output?.statusCode;
+      if(code===DisconnectReason.loggedOut){ console.log('❌ Sessão encerrada. Apague a pasta "auth" e rode de novo.'); process.exit(1); }
+      if(lastDisconnect?.error) console.error('… conexão caiu:', lastDisconnect.error);
+      sockGlobal=null; // o socket morreu: o agendador passa a responder 'sem-conexao' até reconectar
+      agendarReconexao(lastDisconnect?.error?.message);
+    }
+  });
+
+  sock.ev.on('messages.upsert', async ({ messages, type })=>{
+    if(type!=='notify') return;   // só mensagens novas; ignora o histórico antigo
+    for(const m of messages){
+      if(m.key?.fromMe) continue;   // as listas que o próprio bot publica não viram "lista de loja"
+      const jid=m.key?.remoteJid||'';
+      if(!jid.endsWith('@g.us')) continue;
+      if(grupoDestinoJid && jid===grupoDestinoJid) continue;   // grupo destino não é fonte
+      const texto=textoDaMensagem(m);
+      if(!texto || !pareceLista(texto)) continue;
+      const gn=(await grupoNome(jid)).toLowerCase();
+      if(normNome(gn).includes(normNome(GRUPO_DESTINO_NOME))) continue;   // grupo destino não é fonte
+      if(GRUPOS_ALVO.length){
+        if(!GRUPOS_ALVO.some(f=>gn.includes(f.toLowerCase()))) continue; }
+      const senderJid=m.key?.participant||jid;
+      const senderRaw=soDigitos(senderJid.split('@')[0]);   // chave estável por remetente (pode ser LID)
+      const nome=(m.pushName||('Loja '+senderRaw.slice(-4))).trim();
+      // número: primeiro o que o WhatsApp entrega (LID→telefone); se não vier, usa o
+      // contato padrão do contatos.json (números que o Walter salvou no painel do site)
+      // contatos.json (número confirmado pelo Walter) tem prioridade: o resolvedor
+      // devolve um 0 a mais nos números do Líbano (ex.: 961789067300 em vez de 96178906730).
+      const tel=contatoPadrao(nome) || (await resolverNumeroReal(sock, m, jid));
+      if(estado.dia!==hoje()){ estado={dia:hoje(),lojas:{},ultimasListas:estado.ultimasListas||null,ultimoReset:null}; zerarAlertas(); }
+      // mesma loja chegando 2x (LID + telefone, ou texto idêntico): guarda uma vez só, com o nome real e o telefone
+      const chave=chaveDaLoja(senderRaw, tel, texto, nome);
+      const antigo=estado.lojas[chave];
+      let nomeFinal=nome;
+      if(antigo){ const af=ehFallbackLoja(antigo.store), nf=ehFallbackLoja(nome); nomeFinal=(af&&!nf)?nome:antigo.store; }
+      const al=apelido(nomeFinal); if(al) nomeFinal=al; // "Loja 0742" vira "HM COMPANY" (mesma loja, outro número)
+      estado.lojas[chave]={ store:nomeFinal, contact: tel?('+'+tel):(antigo?.contact||''), text:texto, at:Date.now() };
+      salvarEstado(); dirty=true; checarMudancaPreco();
+      console.log(`📥 lista de "${nome}" ${tel?('— '+tel):'— (sem número; botão fica oculto)'}`);
+    }
+  });
+}
+main().catch(e=>{ console.error('❌ falha ao iniciar o bot:', e); agendarReconexao(e?.message); });

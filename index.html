@@ -362,6 +362,12 @@ function parseSpecs(text){
   // "256g" (um só g) = 256GB — só nos tamanhos reais, pra não confundir com 4G/5G de rede
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
   // 1) "8/256", "12/128", "8+256", "4+128" = RAM / armazenamento
+  // "8GB/512", "8GB/ 256" = RAM com GB / armazenamento sem GB
+  let mg=t.match(/\b(\d{1,2})\s*gb\s*[\\/+]\s*(\d{2,4})\b/);
+  if(mg && RAM_VALUES.includes(+mg[1]) && STORAGE_VALUES.includes(+mg[2])){
+    return {storage:mg[2]+'GB', ram:mg[1]+'GB'};
+  }
+
   let m=t.match(/\b(\d{1,2})\s*[\\/+ ]\s*(\d{2,4})\s*(gb|tb)?\b/);
   // o padrão acima exige / ou +; o espaço sozinho ("8 256") é ambíguo, então revalida:
   if(m && !/[\\/+ ]/.test(t.slice(t.indexOf(m[0]), t.indexOf(m[0])+m[0].length))) m=null;
@@ -494,6 +500,7 @@ function canonicalName(name, brand){
     n=n.replace(/\bgera\w*\b/g,' ').replace(/\bgeracao\b/g,' ').replace(/\bgeneration\b/g,' ');
   }
   n=n.replace(/\bwatch(\d{1,2})\b/g,' watch $1 ');
+  if(brand==='macbook') n=n.replace(/\bmac\s*neo\b/g,' macbook neo ');
   return n.replace(/\s+/g,' ').trim();
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
@@ -520,6 +527,7 @@ function parseModel(line){
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
   if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(38|40|41|42|43|44|45|46|49)\b/.test(low)) return null; // relógio sem série/tamanho
   if(/mac\s?book/.test(low)) brand='macbook';                             // MacBook (aceita "mac book")
+  else if(/mac\s*neo/.test(low)) brand='macbook';                               // Mac Neo (fornecedor) = MacBook
   else if(/mac\s*studio/.test(low)) brand='mac studio';
   else if(/mac\s*mini/.test(low)) brand='mac mini';
   else if(/\bpencil\b/.test(low)) brand='pencil';
@@ -918,7 +926,7 @@ function parse(text){
     // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
     // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
     // linha de bateria ("🔋bateria 100", "🔋 100", "🪫90") NÃO é preço: o "100" não pode virar R$ 100
-    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line)){
+    if(!prices.length && !model && header && !/🔋|🪫|bateria|battery/i.test(line) && !/\d+\s*(gb|tb)\s*[\\/]/i.test(line)){
       const m3=line.match(/(?<![\d.,\/A-Za-z])(\d{3})(?![\d.,])(?!\s*(?:gb|tb|gigas?|mah|w|%|\/|mp|ghz|hz|mm|ml))/);
       if(m3) prices=[+m3[1]];
     }
@@ -976,6 +984,13 @@ function parse(text){
       for(const cc of colsLine) if(!pendingColors.includes(cc)) pendingColors.push(cc);
     } else if(!prices.length && lc && header){
       headerCond=lc;
+    } else if(!prices.length && !model && !colsLine.length && header){
+      // linha só com especificação (ex.: "6C CPU/5C GPU/8GB/512GB 13\""): junta no header
+      const sp3=parseSpecs(line);
+      if(sp3.storage && !header.storage) header.storage=sp3.storage;
+      if(sp3.ram && !header.ram) header.ram=sp3.ram;
+      const sz3=parseSize(line);
+      if(sz3 && !header.size) header.size=sz3;
     }
   }
   DETECTED_CONTACTS=contacts;

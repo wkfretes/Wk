@@ -397,7 +397,7 @@ const COLORS=['night sky','nigh sky','sky teal','space grey','space gray','space
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
   'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
-const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos',
+const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
@@ -441,6 +441,8 @@ function cleanName(text){
   n=n.replace(/\bchip\s*f[ií]sico\b/g,' ').replace(/\b1\s*chip\b/g,' ').replace(/\bchip\s*virtual\b/g,' ').replace(/\b1\s*virtual\b/g,' ').replace(/\bchip\b/g,' ');
   n=n.replace(/\bll\s*\/\s*a\b/g,' ').replace(/\bj\s*\/\s*p\b/g,' ');
   n=n.replace(/\bativad[oa]\b/g,' ');
+  n=n.replace(/\bn[aã]o\b/g,' '); // resto de "não ativado": sem isso o "ã" vira espaço no final e "não" vira "n o" no nome
+  n=n.replace(/\b(1[1-8])\s+e\b/g,'$1e '); // "iphone 17 e" é o modelo 17e — gruda o "e" antes do NOISE tirar o "e" sozinho
   for(const w of NOISE) n=n.replace(new RegExp('\\b'+esc(w)+'\\b','g'),' ');
   for(const c of COLORS) n=n.replace(new RegExp('\\b'+esc(c)+'\\b','g'),' ');
   n=n.replace(/\b\d+\s*gb\b/g,' ').replace(/\b\d+\s*tb\b/g,' ');
@@ -455,6 +457,10 @@ function cleanName(text){
    PM = Pro Max | AirPods 3G = AirPods 3 (o "g" é geração, não 4G) | iPad 11 Geração = iPad 11 A16 */
 function canonicalName(name, brand){
   let n=' '+String(name||'').toLowerCase()+' ';
+  // sufixo grudado no número ("17pm", "17pro", "18promax"): não há \b entre dígito e letra
+  n=n.replace(/(1[1-8])\s*promax\b/g,'$1 pro max ');
+  n=n.replace(/(1[1-8])\s*pmx?\b/g,'$1 pro max ');
+  n=n.replace(/(1[1-8])\s*pro\b/g,'$1 pro ');
   n=n.replace(/\bpromax\b/g,' pro max ');
   n=n.replace(/\bpmx?\b/g,' pro max ');
   n=n.replace(/\bp\s*max\b/g,' pro max ');
@@ -532,13 +538,14 @@ function lineCond(line){
   const l=line.toLowerCase();
   if(/r[eé]plica/.test(l)) return 'Réplica';
   if(/\bcpo\b/.test(l)) return 'CPO';
-  if(/semi\s?novo|seminovo|\bswap\b|usado|vitrine|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
-  if(/n[aã]o\s+ativad/.test(l)) return 'Lacrado';
-  if(/ativad[oa]/.test(l)) return 'Seminovo';
+  if(/semi\s?novo|seminovo|\bswap\b|usad[oa]s?|marca de uso|vitrine|avarias|com mensagem|caixa\s*aberta/.test(l)) return 'Seminovo';
+  // "não ativado" NÃO força Lacrado: seminovo também pode nunca ter sido ativado (vitrine, garantia).
+  // Sem seção, o padrão já é Lacrado; com seção Seminovo, a seção vence.
+  if(/ativad[oa]/.test(l) && !/n[aã]o\s+ativad/.test(l)) return 'Seminovo';
   if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
   if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
   if(/\bgrade\b/.test(l)) return 'Seminovo';
-  if(/🔋|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // só % / 🔋 de bateria; "12/128" é RAM/armazenamento, não bateria
+  if(/🔋|🪫|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // só % / 🔋 de bateria; "12/128" é RAM/armazenamento, não bateria; 🪫 é o emoji das listas de swap
   return null;
 }
 function isSectionCond(line){
@@ -546,7 +553,7 @@ function isSectionCond(line){
   const l=line.toLowerCase();
   // linha que já traz capacidade/modelo é um APARELHO, não um cabeçalho de seção (ex.: "iPhone 16 256GB CPO")
   const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
-  if(/iphones\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
+  if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrine|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
   if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrine)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
   return null;
 }
@@ -865,7 +872,9 @@ function parse(text){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
     }
     const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
-    if(isDivider(line)){ flushPending(); section=null; secBrand=null; header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
+    // divisor só de traços (━━━) separa modelos DENTRO da mesma seção — não zera a seção
+    // (ex.: "IPHONES SEMINOVOS" com ━━━ entre cada modelo). Só um divisor de marca/tipo zera.
+    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
     let prices=extractPrices(line);
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;

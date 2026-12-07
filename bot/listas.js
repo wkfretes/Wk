@@ -58,8 +58,8 @@ const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
 function parseSpecs(text){
   let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
-  let m=t.match(/\b(\d{1,2})\s*[\/+]\s*(\d{2,4})\s*(gb|tb)?\b/);
-  if(m && /[\/+]/.test(m[0]) && RAM_VALUES.includes(+m[1]) && STORAGE_VALUES.includes(+m[2])){
+  let m=t.match(/\b(\d{1,2})\s*[\\/+]\s*(\d{2,4})\s*(gb|tb)?\b/);
+  if(m && /[\\/+]/.test(m[0]) && RAM_VALUES.includes(+m[1]) && STORAGE_VALUES.includes(+m[2])){
     return {storage:(m[2]+(m[3]||'GB').toUpperCase()), ram:m[1]+'GB'};
   }
   let rm=t.match(/\b(\d{1,2})\s*(?:gb\s*)?ram\b/) || t.match(/\bram\s*(?:de\s*)?(\d{1,2})\s*(?:gb)?\b/);
@@ -84,7 +84,7 @@ function parseSpecs(text){
 }
 function parseSize(text){
   const t=String(text).toLowerCase();
-  const m=t.match(/(\d+(?:[.,]\d+)?)\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?)(?![0-9a-z])/);
+  const m=t.match(/(\d+(?:[.,]\d+)?)\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?|inch(?:es)?)(?![0-9a-z])/);
   if(m) return m[1].replace(',','.')+'"';
   if(/ipad/.test(t)){
     const w=t.match(/wi[-\s]?fi(?:\s*\+\s*cellular)?\s+(11|13)\s*$/);
@@ -131,6 +131,9 @@ function cleanName(text){
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\s*gb?\b/g,' ');
+  n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\b/g,' ');
+  n=n.replace(/\b(2|3|4|6|8|12|16|24|32|36|48|64)\s+(32|64|128|256|512|1024|2048)\s*gb?\b/g,' ');
   n=n.replace(/\d+\s*gb\s*ram/g,' ');
   n=n.replace(/\b\d{1,2}\s*ram\b/g,' ');
   n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
@@ -549,7 +552,20 @@ function parseLoja(text, store, contact){
     }
     const novoProduto = line.includes('♻') ||
       /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
-    if(novoProduto && !model){ flushPending(); header=null; headerCond=null; headerPrice=null; continue; }
+    if(novoProduto && !model){
+      // linha de especificação do modelo atual (ex.: "(13 polegadas/16ram)"): não é produto novo,
+      // é a RAM/tela do MacBook/iPad da linha anterior — junta no header em vez de zerar
+      const ehSpec=/\(\s*\d{1,2}\s*(?:polegadas?|pol\.?|inch(?:es)?)\s*\/\s*\d{1,2}\s*ram\s*\)/i.test(line) || /\b\d{1,2}\s*ram\b/i.test(line);
+      if(ehSpec && header){
+        const sp2=parseSpecs(line);
+        if(sp2.ram && !header.ram) header.ram=sp2.ram;
+        if(sp2.storage && !header.storage) header.storage=sp2.storage;
+        const sz2=parseSize(line);
+        if(sz2 && !header.size) header.size=sz2;
+        continue;
+      }
+      flushPending(); header=null; headerCond=null; headerPrice=null; continue;
+    }
     const lc=lineCond(line);
     const colsLine=detectColors(line, model?model.name:(header?header.name:null));
     // linha que é só o nome da loja (ex.: rodapé "📞 PRATA CELL") não é cor — "Prata" não vira oferta

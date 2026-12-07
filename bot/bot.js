@@ -41,10 +41,10 @@ const API = `https://api.github.com/repos/${CFG.github_owner}/${CFG.github_repo}
 function hoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 let estado = (()=>{ try{ const e=JSON.parse(fs.readFileSync(STATE,'utf8'));
   const ultimas=e.ultimasListas||null; // o que já foi enviado fica lembrado mesmo após reinício
-  if(e.dia!==hoje()) return {dia:hoje(),lojas:{},ultimasListas:ultimas,ultimoReset:null};
+  if(e.dia!==hoje()) return {dia:hoje(),lojas:{},ultimasListas:ultimas,ultimoReset:null,ultimosPrecos:null,alertasPendentes:null};
   for(const k in (e.lojas||{})){ const c=e.lojas[k].contact; if(c && !ehFoneValido(c)) e.lojas[k].contact=''; } // tira LID/ número quebrado
   const lojasLimpas=dedupLojasMap(e.lojas||{}); // mesma lista chegada 2x (LID + telefone) vira uma loja só
-  return {dia:e.dia, lojas:lojasLimpas, ultimasListas:ultimas, ultimoReset:e.ultimoReset||null}; }catch{ return {dia:hoje(),lojas:{},ultimasListas:null,ultimoReset:null}; } })();
+  return {dia:e.dia, lojas:lojasLimpas, ultimasListas:ultimas, ultimoReset:e.ultimoReset||null, ultimosPrecos:e.ultimosPrecos||null, alertasPendentes:e.alertasPendentes||null}; }catch{ return {dia:hoje(),lojas:{},ultimasListas:null,ultimoReset:null,ultimosPrecos:null,alertasPendentes:null}; } })();
 function salvarEstado(){ try{ fs.writeFileSync(STATE, JSON.stringify(estado)); }catch{} }
 
 // ---------- CONTATOS PADRÃO (contatos.json) ----------
@@ -217,8 +217,9 @@ let ultLista1=estado.ultimasListas?.lista1||null, ultLista2=estado.ultimasListas
 // Os alertas só começam DEPOIS da primeira lista do dia (11:00): a lista das 11:00 é o
 // preço de referência do dia; se o menor preço mudar depois disso, vira promoção e o
 // Walter posta a oferta. Antes das 11:00 as listas só formam a base, sem alertar.
-let ultimosPrecos=new Map(menoresPrecos(estado.lojas).map(e=>[e.titulo,e])); // base inicial: sem alerta p/ o que já estava aí
-let alertasPendentes=new Map(); // titulo -> mudança
+let ultimosPrecos=(estado.ultimosPrecos&&estado.ultimosPrecos.length)?new Map(estado.ultimosPrecos.map(e=>[e.titulo,e])):new Map(menoresPrecos(estado.lojas).map(e=>[e.titulo,e])); // base restaurada (reinício não perde alerta); sem base salva, base inicial sem alerta p/ o que já estava aí
+let alertasPendentes=(estado.alertasPendentes&&estado.alertasPendentes.length)?new Map(estado.alertasPendentes.map(e=>[e.titulo,e])):new Map(); // titulo -> mudança (restaurado)
+function salvarAlertasEstado(){ estado.ultimosPrecos=[...ultimosPrecos.values()]; estado.alertasPendentes=[...alertasPendentes.values()]; salvarEstado(); }
 let timerAlertas=null;
 const ESPERA_ALERTA_MS=3*60*1000;
 function diffPrecos(antes, depois){
@@ -236,11 +237,13 @@ function checarMudancaPreco(){
     const depois=new Map(menoresPrecos(estado.lojas).map(e=>[e.titulo,e]));
     const mud=diffPrecos(ultimosPrecos, depois);
     ultimosPrecos=depois; // a base sempre atualiza, mesmo antes das 11:00
+    salvarAlertasEstado(); // persiste a base (reinício não a perde)
     const agora=new Date();
     const depoisDaPrimeira=agora.getHours()*60+agora.getMinutes()>=minutos(HORARIOS_LISTAS[0]);
     if(!mud.length) return;
     if(!depoisDaPrimeira){ console.log(`  (preço mudou antes da primeira lista do dia — sem alerta: ${mud.map(m=>m.titulo).join(', ')})`); return; }
     for(const m of mud) alertasPendentes.set(m.titulo, m);
+    salvarAlertasEstado(); // persiste os pendentes (reinício nos 3 min não os perde)
     console.log(`  ⚠️ preço mudou: ${mud.map(m=>m.titulo+' '+m.tipo).join(', ')}`); agendarAlertas();
   }catch(e){ console.log('  aviso ao checar mudança de preço:', e.message); }
 }
@@ -250,7 +253,7 @@ function agendarAlertas(){
 }
 async function enviarAlertas(){
   if(!alertasPendentes.size || !PUBLICAR_LISTAS || !sockGlobal) return;
-  const mud=[...alertasPendentes.values()]; alertasPendentes.clear();
+  const mud=[...alertasPendentes.values()]; alertasPendentes.clear(); salvarAlertasEstado();
   const jid=await encontrarGrupoDestino(sockGlobal);
   if(!jid){ console.log('  ⚠️ alerta de preço não enviado: grupo destino não encontrado.'); return; }
   const agora=new Date();
@@ -291,7 +294,7 @@ async function enviarAlertas(){
   finally{ ocupado=false; }
 }
 function zerarAlertas(){ // dia novo / reset das 23:00: a base recomeça, sem alertar o que já estava
-  ultimosPrecos=new Map(); alertasPendentes.clear();
+  ultimosPrecos=new Map(); alertasPendentes.clear(); salvarAlertasEstado();
   if(timerAlertas){ clearTimeout(timerAlertas); timerAlertas=null; }
 }
 function normNome(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
@@ -484,7 +487,7 @@ async function main(){
   sock.ev.on('connection.update',(u)=>{
     const { connection, lastDisconnect, qr } = u;
     if(qr){ console.log('\n📲 WhatsApp do número dedicado → Aparelhos conectados → Conectar um aparelho → escaneie:\n'); qrcode.generate(qr,{small:true}); }
-    if(connection==='open'){ tentativasReconexao=0; console.log('✅ WhatsApp conectado. Escutando as listas…\n'); pegarSha(); }
+    if(connection==='open'){ tentativasReconexao=0; console.log('✅ WhatsApp conectado. Escutando as listas…\n'); pegarSha(); if(alertasPendentes.size){ console.log(`  ↩️ ${alertasPendentes.size} alerta(s) pendente(s) restaurado(s) após reinício`); agendarAlertas(); } checarMudancaPreco(); }
     if(connection==='close'){
       const code=lastDisconnect?.error?.output?.statusCode;
       if(code===DisconnectReason.loggedOut){ console.log('❌ Sessão encerrada. Apague a pasta "auth" e rode de novo.'); process.exit(1); }

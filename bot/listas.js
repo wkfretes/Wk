@@ -129,6 +129,7 @@ function cleanName(text){
   t=t.replace(/%\s*\d{2,3}\b/g,' ');
   t=t.replace(/\b\d{2,3}\s*\/\s*\d{2,3}\s*%?/g,' ');
   let n=clean(t).toLowerCase();
+  n=n.replace(/\s+/g,' '); // clean() vira emoji/*/etc em espaço — sem isso 'iphone   16' quebra o lookbehind do RAM
   n=n.replace(/\b\d+\s*cpu\b/g,' ').replace(/\bcpu\b/g,' ');
   const _sz=parseSize(text);
   if(_sz) n=n.replace(new RegExp('\\b'+esc(_sz.replace('"',''))+'\\b'),' ');

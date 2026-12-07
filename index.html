@@ -526,7 +526,7 @@ function parseWatch(line){
 function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
-  if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(38|40|41|42|43|44|45|46|49)\b/.test(low)) return null; // relógio sem série/tamanho
+  if(/apple\s?watch|\bwatch\b/.test(low) && !/\b(38|40|41|42|43|44|45|46|49)\b/.test(low) && !/\bcabo\b|\bcarregador\b|pulseira|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(low)) return null; // relógio sem série/tamanho (acessório passa: "cabo watch")
   if(/mac\s?book/.test(low)) brand='macbook';                             // MacBook (aceita "mac book")
   else if(/mac\s*neo/.test(low)) brand='macbook';                               // Mac Neo (fornecedor) = MacBook
   else if(/mac\s*studio/.test(low)) brand='mac studio';

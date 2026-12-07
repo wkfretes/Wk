@@ -848,6 +848,9 @@ function soContinuacao(line){
   return !tokens.some(tok=>/[a-z]/.test(tok));
 }
 function parse(text){
+  // "14 128cpo" / "15 256cpo" — o "cpo" grudado no número é CPO, não Lacrado.
+  // Normaliza pra "128GB CPO" pra condição, nome e armazenamento lerem certo.
+  text=String(text||'').replace(/(\d+)\s*cpo\b/gi, '$1GB CPO');
   let store=null, storeFromSender=false, header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, pendingColors=[];
   const flushPending=()=>{ if(pendingColors.length && header && headerPrice!=null){ for(const cc of pendingColors) records.push({...header,price:headerPrice,store,cond:headerCond||brandDefault(),color:cc,raw:''}); pendingColors=[]; } };
   const records=[]; const contacts={};

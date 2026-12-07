@@ -880,9 +880,11 @@ function validarRegistros(records){
   for(const r of records){
     const nome=String(r.name||'').toLowerCase();
     const raw=String(r.raw||'').toLowerCase();
-    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome);
+    const ehAcessorio=/\bcabo\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
+    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome) && !ehAcessorio;
     const precoMin=ehAparelho?300:20;
-    if(!(r.price>=precoMin && r.price<=30000)) continue;
+    const precoMax=/macbook|mac studio|\bimac\b/.test(nome)?60000:30000;
+    if(!(r.price>=precoMin && r.price<=precoMax)) continue;
     if(!nome.trim()) continue;
     if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)) continue;
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)) continue;

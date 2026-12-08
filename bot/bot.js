@@ -480,13 +480,10 @@ async function main(){
   sock.ev.on('creds.update', saveCreds);
   sockGlobal=sock;
 
-  // Pareamento por código (mais tolerante que o QR, que expira em ~20-30s):
-  // se a sessão é nova e há um número configurado, pede o código de 8 dígitos.
-  if(!state.creds.registered && CFG.numero_pareamento){
-    sock.requestPairingCode(String(CFG.numero_pareamento).replace(/\D/g,''))
-      .then(code=>{ console.log('\n🔑 CÓDIGO DE PAREAMENTO — digite no WhatsApp do número dedicado → Aparelhos conectados → Conectar com número de telefone:\n'+code+'\n'); })
-      .catch(e=>{ console.log('aviso ao pedir código de pareamento:', e.message); });
-  }
+  // Pareamento por código (mais tolerante que o QR, que expira em ~20-30s).
+  // O código só é pedido quando o socket já conectou e o WhatsApp enviou o QR
+  // (sinal de que está pronto para parear). Pedir antes disso derruba a conexão.
+  let codigoPareamentoPedido=false;
 
   const nomeGrupo={};
   async function grupoNome(jid){ if(nomeGrupo[jid]) return nomeGrupo[jid];
@@ -494,7 +491,16 @@ async function main(){
 
   sock.ev.on('connection.update',(u)=>{
     const { connection, lastDisconnect, qr } = u;
-    if(qr){ console.log('\n📲 WhatsApp do número dedicado → Aparelhos conectados → Conectar um aparelho → escaneie:\n'); qrcode.generate(qr,{small:true}); }
+    if(qr){
+      if(!codigoPareamentoPedido && !state.creds.registered && CFG.numero_pareamento){
+        codigoPareamentoPedido=true;
+        sock.requestPairingCode(String(CFG.numero_pareamento).replace(/\D/g,''))
+          .then(code=>{ console.log('\n🔑 CÓDIGO DE PAREAMENTO — digite no WhatsApp do número dedicado → Aparelhos conectados → Conectar com número de telefone:\n'+code+'\n'); })
+          .catch(e=>{ console.log('aviso ao pedir código de pareamento:', e.message); });
+      } else {
+        console.log('\n📲 WhatsApp do número dedicado → Aparelhos conectados → Conectar um aparelho → escaneie:\n'); qrcode.generate(qr,{small:true});
+      }
+    }
     if(connection==='open'){ tentativasReconexao=0; console.log('✅ WhatsApp conectado. Escutando as listas…\n'); pegarSha(); if(alertasPendentes.size){ console.log(`  ↩️ ${alertasPendentes.size} alerta(s) pendente(s) restaurado(s) após reinício`); agendarAlertas(); } checarMudancaPreco(); }
     if(connection==='close'){
       const code=lastDisconnect?.error?.output?.statusCode;

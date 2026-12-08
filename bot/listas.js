@@ -522,6 +522,9 @@ function validarRegistros(records){
   for(const r of records){
     const nome=String(r.name||'').toLowerCase();
     const raw=String(r.raw||'').toLowerCase();
+    // Correção de typo do fornecedor (autorizada pelo Walter 08/12): Vivoactive 5 Branco
+    // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.
+    if(/vivo ?active|vivoctive/.test(nome) && /\b5\b/.test(nome) && r.color==='Branco' && r.price===100) r.price=1100;
     const ehAcessorio=/\bcabo\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
     const ehAparelho=/iphone|ipad|macbook|watch/.test(nome) && !ehAcessorio;
     const precoMin=ehAparelho?300:20;

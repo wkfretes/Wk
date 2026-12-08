@@ -480,6 +480,14 @@ async function main(){
   sock.ev.on('creds.update', saveCreds);
   sockGlobal=sock;
 
+  // Pareamento por código (mais tolerante que o QR, que expira em ~20-30s):
+  // se a sessão é nova e há um número configurado, pede o código de 8 dígitos.
+  if(!state.creds.registered && CFG.numero_pareamento){
+    sock.requestPairingCode(String(CFG.numero_pareamento).replace(/\D/g,''))
+      .then(code=>{ console.log('\n🔑 CÓDIGO DE PAREAMENTO — digite no WhatsApp do número dedicado → Aparelhos conectados → Conectar com número de telefone:\n'+code+'\n'); })
+      .catch(e=>{ console.log('aviso ao pedir código de pareamento:', e.message); });
+  }
+
   const nomeGrupo={};
   async function grupoNome(jid){ if(nomeGrupo[jid]) return nomeGrupo[jid];
     try{ const meta=await sock.groupMetadata(jid); nomeGrupo[jid]=meta.subject; return meta.subject; }catch{ return ''; } }

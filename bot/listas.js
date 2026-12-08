@@ -627,7 +627,17 @@ function parseLoja(text, store, contact){
       if(sz3 && !header.size) header.size=sz3;
     }
   }
-  return validarRegistros(records);
+  // Preço na linha do modelo + cores nas linhas seguintes (ex.: HM "IPHONE 18 PRO
+  // 256GB 💰8.290" seguido de "🟣BORDO"): a linha do modelo cria um registro sem cor
+  // E as linhas de cor criam os coloridos — o sem-cor é um duplicado espúrio.
+  // Remove o sem-cor só quando existe um colorido idêntico (mesmo nome/armazenamento/
+  // RAM/tela/preço/condição/marca). Produto sem cor de verdade (ex.: cabo, sem nenhuma
+  // linha de cor) não tem irmão colorido e é mantido.
+  const chave=r=>[r.name,r.storage||'',r.ram||'',r.size||'',r.price,r.cond,r.brand].join('|');
+  const comCor=new Set();
+  for(const r of records) if(r.color) comCor.add(chave(r));
+  const semDup=records.filter(r=>r.color || !comCor.has(chave(r)));
+  return validarRegistros(semDup);
 }
 
 function brl(v){ return 'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }

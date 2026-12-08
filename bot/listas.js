@@ -207,6 +207,7 @@ function parseModel(line){
   else if(/air\s?pods?/.test(low)) brand='airpods';
   else if(/\bimac\b/.test(low)) brand='imac';
   else if(/\binstinct\b/.test(low)) brand='garmin';
+  else if(/\bvivo ?active\b|\bvivoctive\b/.test(low)) brand='garmin';   // "VIVOCTIVE 5" (fornecedor escreve sem A) é Garmin, mesmo sem a palavra GARMIN na linha
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||

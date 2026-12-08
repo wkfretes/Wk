@@ -208,6 +208,8 @@ function parseModel(line){
   else if(/\bimac\b/.test(low)) brand='imac';
   else if(/\binstinct\b/.test(low)) brand='garmin';
   else if(/\bvivo ?active\b|\bvivoctive\b/.test(low)) brand='garmin';   // "VIVOCTIVE 5" (fornecedor escreve sem A) é Garmin, mesmo sem a palavra GARMIN na linha
+  else if(/\bmi\s*band\b/.test(low)) brand='xiaomi';   // "Mi band 9 active" é Xiaomi, mesmo sem a palavra XIAOMI na linha
+  else if(/\bwatch\s+[456]\b/.test(low) && !/series|ultra|\bse\b|apple/.test(low)) brand='xiaomi';   // "Watch 5 active" é Xiaomi Watch; Apple Watch vem como "Apple Watch"/"Series"/"Ultra"/"SE"
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
@@ -221,6 +223,7 @@ function parseModel(line){
   const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
   let name=canonicalName(cleanName(nameSrc), brand);
   if(brand==='garmin' && name && !name.startsWith('garmin')) name='garmin '+name;
+  if(brand==='xiaomi' && name && !name.startsWith('xiaomi')) name='xiaomi '+name;
   if(!name) return null;
   if(name.split(' ').length>5) return null;
   if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")
@@ -526,7 +529,8 @@ function validarRegistros(records){
     // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.
     if(/vivo ?active|vivoctive/.test(nome) && /\b5\b/.test(nome) && r.color==='Branco' && r.price===100) r.price=1100;
     const ehAcessorio=/\bcabo\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
-    const ehAparelho=/iphone|ipad|macbook|watch/.test(nome) && !ehAcessorio;
+    // "watch" só é aparelho (mín. R$300) se for Apple Watch; Xiaomi Watch é mais barato (R$250+), usa o mínimo de acessório
+    const ehAparelho=(/iphone|ipad|macbook/.test(nome) || (/watch/.test(nome) && !/xiaomi/.test(nome))) && !ehAcessorio;
     const precoMin=ehAparelho?300:20;
     const precoMax=/macbook|mac studio|\bimac\b/.test(nome)?60000:30000;
     if(!(r.price>=precoMin && r.price<=precoMax)){ problemasValidacao.push(`preço absurdo R$${r.price} — ${r.name} (${r.store||'?'})`); continue; }

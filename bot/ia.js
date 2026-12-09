@@ -1,19 +1,18 @@
-// ia.js — reforço de IA do Buscador de Preços (Gemini Lite, plano grátis).
+// ia.js — IA do Buscador de Preços (Gemini Lite, plano grátis).
 //
-// O parser (listas.js) continua sendo o PRINCIPAL. A IA só entra quando o parser
-// falha numa lista nova: 0 registros, ou linhas descartadas (problemas de
-// validação). A IA lê o texto cru da lista e devolve registros; eles viram texto
-// no mesmo formato do parser (serializarRegistro) e entram na mescla normal da
-// loja — o resto do fluxo (site, listas, alertas) não muda.
+// A IA CONFERE TODA LISTA (não só quando o parser falha): lê o texto, compara
+// com o parser e corrige. O parser continua publicando, mas a IA é a segunda
+// leitura que pega os erros que ele comete com certeza (ex.: condição errada,
+// preço errado) — erros que o parser nunca sinalizaria sozinho.
 //
 // Regras de segurança (nunca quebrar o bot por causa da IA):
-// - A IA só COMPLETA: registros que o parser já achou são ignorados, nunca
-//   sobrescritos. A IA nunca muda um preço que o parser encontrou.
-// - Toda resposta passa pela validação do parser (validarRegistros): pisos,
-//   modelo de iPhone, lixo no nome. Registro inválido é descartado.
+// - Preço ou condição diferente no mesmo produto -> vale a IA (mais precisa
+//   nesses campos no teste: 0 erro) e a correção vai pro log, pra acompanhar.
+// - Produto que só a IA achou -> entra. Produto que só o parser achou -> fica.
+// - A cor continua com o parser (officialColor): a IA erra cor, o parser não.
 // - Se a IA falhar, estourar a cota, devolver JSON inválido ou não devolver
 //   nada válido, o bot segue só com o parser — nada quebra, nada some.
-// - Teto de 100 chamadas/dia (a cota grátis do Lite é 500/dia). Se a API der
+// - Teto de 200 chamadas/dia (a cota grátis do Lite é 500/dia). Se a API der
 //   429 (cota esgotada), as chamadas param até o dia seguinte.
 // - Sem gemini_api_key no config.json, ou sem instrucoes-ia-bot.md, a IA fica
 //   desligada e o bot trabalha só com o parser.
@@ -26,7 +25,7 @@ import { parseLoja, validarRegistros, mesclarListas, serializarRegistro, pegarPr
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MODELO_IA = 'gemini-3.5-flash-lite';
 const URL_IA = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_IA}:generateContent`;
-const MAX_CHAMADAS_DIA = 100; // teto de segurança (cota grátis do Lite: 500/dia)
+const MAX_CHAMADAS_DIA = 200; // teto de segurança (cota grátis do Lite: 500/dia; a IA agora lê toda lista, ~50/dia)
 const TIMEOUT_IA_MS = 60000;
 const ARQ_USO = path.join(__dirname, 'ia-uso.json');
 const CONDICOES = new Set(['Lacrado', 'Seminovo', 'As-is', 'CPO', 'Swap']);
@@ -51,10 +50,11 @@ export function carregarInstrucoes() {
   catch { return ''; }
 }
 
-// chave de comparação (filtro "a IA só completa"): marca FORA, porque a IA e o
+// chave do PRODUTO (sem preço e sem condição): identifica o mesmo aparelho
+// para comparar a leitura do parser com a da IA. Marca FORA, porque a IA e o
 // parser usam convenções diferentes de marca ("xiaomi"/"apple" vs "redmi"/"iphone").
 // O nome já identifica o produto — é ele que tem que bater.
-function chave(r) { return [r.name || '', r.storage || '', r.ram || '', r.size || '', r.variant || '', r.cond || '', r.color || ''].join('|'); }
+function chaveProduto(r) { return [r.name || '', r.storage || '', r.ram || '', r.size || '', r.variant || '', r.color || ''].join('|'); }
 
 function textoOuNull(v) {
   if (v == null) return null;
@@ -166,31 +166,40 @@ export async function chamarIA(instrucoes, textoLista, loja, apiKey, endpoint) {
   }
 }
 
-// Reforço de IA para UMA lista nova. Devolve o texto final da loja (mesclado).
-// Só chama a IA quando o parser falhou: 0 registros, ou linhas descartadas.
-// Os registros da IA que o parser já achou são ignorados (a IA só COMPLETA).
+// IA confere TODA lista: lê o texto, compara com o parser e corrige. Devolve
+// o texto final da loja (mesclado). Preço ou condição diferente no mesmo
+// produto -> vale a IA (e vai pro log). Produto que só a IA achou -> entra.
+// Que só o parser achou -> fica. Sem correções nem novidades, o texto volta
+// igual. Se a IA falhar, o parser fica sozinho e nada quebra.
 export async function tentarReforcoIA(textoNovo, textoAtualMesclado, loja, contato, instrucoes, apiKey, endpoint) {
   if (!instrucoes || !apiKey) return textoAtualMesclado;
   pegarProblemasValidacao(); // limpa problemas de parses anteriores (ex.: mesclarListas)
   let regsParser = [];
-  let problemas = [];
   try {
     regsParser = parseLoja(textoNovo, loja, contato);
-    problemas = pegarProblemasValidacao();
+    pegarProblemasValidacao(); // drena (o gatilho não depende mais disso)
   } catch (e) {
     console.log('  🤖 IA: parser falhou no texto novo:', e.message);
-    problemas = ['parser falhou'];
   }
-  if (regsParser.length > 0 && problemas.length === 0) return textoAtualMesclado;
-  console.log(`  🤖 IA: parser falhou em "${loja}" (${regsParser.length} registros, ${problemas.length} problema(s)) — chamando o Lite...`);
-  if (problemas.length) console.log(`     problemas: ${problemas.join(' | ')}`);
   const regsIA = await chamarIA(instrucoes, textoNovo, loja, apiKey, endpoint);
   if (!regsIA || !regsIA.length) return textoAtualMesclado;
-  const chavesParser = new Set(regsParser.map(chave));
-  const novos = regsIA.filter(r => !chavesParser.has(chave(r)));
-  if (!novos.length) { console.log('  🤖 IA: nada novo — o parser já tinha tudo.'); return textoAtualMesclado; }
-  const aiTexto = novos.map(serializarRegistro).join('\n');
-  const final = mesclarListas(textoAtualMesclado, aiTexto, loja, contato);
-  console.log(`  🤖 IA: +${novos.length} registro(s) recuperado(s) em "${loja}" (ex.: ${novos.slice(0, 3).map(r => r.name + ' R$' + r.price).join(', ')}).`);
-  return final;
+  const porProduto = new Map();
+  for (const r of regsParser) porProduto.set(chaveProduto(r), r);
+  let corrigidos = 0, adicionados = 0;
+  const finais = [...regsParser];
+  for (const ai of regsIA) {
+    const p = porProduto.get(chaveProduto(ai));
+    if (p) {
+      if (p.price !== ai.price) { console.log(`  🤖 IA corrige preço em "${loja}": ${p.name} ${p.color || ''} R$${p.price} -> R$${ai.price}`); p.price = ai.price; corrigidos++; }
+      if (p.cond !== ai.cond) { console.log(`  🤖 IA corrige condição em "${loja}": ${p.name} ${p.color || ''} ${p.cond} -> ${ai.cond}`); p.cond = ai.cond; corrigidos++; }
+    } else {
+      finais.push(ai);
+      adicionados++;
+    }
+  }
+  if (!corrigidos && !adicionados) return textoAtualMesclado;
+  const textoFinal = finais.map(serializarRegistro).join('\n');
+  const merged = mesclarListas(textoAtualMesclado, textoFinal, loja, contato);
+  console.log(`  🤖 IA conferiu "${loja}": ${corrigidos} correção(ões), ${adicionados} produto(s) novo(s).`);
+  return merged;
 }

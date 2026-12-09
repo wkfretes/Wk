@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onerror="window.TS_LOAD_FAIL=true;var d=document.getElementById('ts');if(d)d.style.display='none';"></script>
 <style>
   :root{
     --bg:#f0f2f5; --panel:#ffffff; --panel2:#f0f4f1; --panel3:#e7ede9;
@@ -313,15 +313,20 @@ function alternarModoAuth(e){
   document.getElementById('loginErr').textContent = '';
 }
 /* ---------- TURNSTILE (captcha do Supabase; mesmo do WK Sistemas) ---------- */
+/* Se a site key não valer para este domínio, o widget dá erro: nesse caso ele é
+   escondido e o login segue sem token (funciona quando o captcha está desligado
+   no Supabase; com captcha ligado, é preciso trocar a site key pela do domínio). */
 const TSK = '0x4AAAAAAF9rPMd4AkeK2jKE'; let TST = '', TSW = null;
 const CAPMSG = 'Verificação de segurança não concluída. Aguarde alguns segundos e tente de novo, ou recarregue a página.';
 function ts(n){
   n = n || 0; const el = document.getElementById('ts'); if(!el) return;
+  if(window.TS_LOAD_FAIL){ el.style.display = 'none'; TSW = null; return; }
   if(!window.turnstile){ if(n < 40) setTimeout(()=>ts(n+1), 250); return; }
-  TST = ''; el.innerHTML = '';
+  TST = ''; el.innerHTML = ''; el.style.display = 'flex';
   try{ TSW = turnstile.render(el, { sitekey: TSK, language: 'pt-br',
-    callback: t=>{ TST = t; }, 'expired-callback': ()=>{ TST = ''; }, 'error-callback': ()=>{ TST = ''; } }); }
-  catch(e){ TSW = null; }
+    callback: t=>{ TST = t; }, 'expired-callback': ()=>{ TST = ''; },
+    'error-callback': ()=>{ TST = ''; TSW = null; el.style.display = 'none'; } }); }
+  catch(e){ TSW = null; el.style.display = 'none'; }
 }
 async function tk(){
   let n = 0;

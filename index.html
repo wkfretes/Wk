@@ -258,21 +258,11 @@
     <div id="filterPanel" class="fpanel hide"></div>
     <div class="actions">
       <button class="ghost" onclick="copySummary()">📋 Copiar resumo</button>
-      <button class="ghost" onclick="openContacts()">📇 Contatos das lojas</button>
       <button class="ghost" onclick="downloadCSV()">⬇️ Baixar CSV</button>
       <button id="installBtn" class="ghost" onclick="instalarApp()">📲 Instalar app</button>
       <button id="aprovarBtn" class="ghost hide" onclick="openAprovacoes()">✅ Aprovar cadastros</button>
     </div>
     <div id="list"></div>
-  </div>
-
-  <div id="cpOverlay" class="overlay">
-    <div class="sheet">
-      <div class="sheethead"><b>📇 Contatos das lojas</b><button onclick="closeContacts()">✕</button></div>
-      <div class="sheetsub">Coloque o WhatsApp de cada loja: número com DDD (ex: 11 91234-5678) ou um link <i>wa.me</i> / de comunidade. O botão 💬 nos cards abre direto.</div>
-      <div id="cpBody"></div>
-      <button class="primary" style="width:100%;margin-top:12px" onclick="saveContacts()">Salvar contatos</button>
-    </div>
   </div>
 
   <div id="apOverlay" class="overlay">
@@ -285,8 +275,7 @@
 
   <div class="note">
     <b>Automático:</b> o bot escuta os grupos do WhatsApp e atualiza esta página sozinho conforme
-    as lojas postam. Use <b>Copiar resumo p/ WhatsApp</b> para repassar à equipe, <b>Contatos das lojas</b>
-    para o botão 💬 falar direto, e <b>Baixar CSV</b> para a planilha.
+    as lojas postam. Use <b>Copiar resumo p/ WhatsApp</b> para repassar à equipe, o botão 💬 nos cards para falar direto, e <b>Baixar CSV</b> para a planilha.
   </div>
 </div>
 
@@ -1520,7 +1509,7 @@ function waMsg(o,g){ return `Olá! Vi na lista o ${titleCase(g.name)} ${g.storag
 function waFromCard(id,i){
   const g=CARD_IDX[id]; if(!g) return; const o=g.offers[i]||g.offers[0];
   const nc=normalizeContact(getContact(o.store));
-  if(!nc){ openContacts(o.store); return; }
+  if(!nc){ flash('Sem contato cadastrado para esta loja.'); return; }
   const url = nc.type==='phone' ? ('https://wa.me/'+nc.num) : nc.url;  // só abre a conversa, sem mensagem
   window.open(url,'_blank');
 }

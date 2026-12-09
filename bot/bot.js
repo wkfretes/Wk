@@ -136,6 +136,33 @@ try{
 }catch(err){ console.log('  ⚠️ correção MacBook Pro 14" falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- CORREÇÃO ÚNICA 2026-12-09: Pro Phone — iPhone 17 Pro As-is lido como Lacrado ----------
+// A Pro Phone tem dois iPhone 17 Pro 256GB Laranja: um As-is (R$ 6.440) e um
+// vitrine (R$ 6.500, já Seminovo). O de R$ 6.440 foi lido como Lacrado porque
+// a palavra original ("as-is"/"vitrine") se perdeu na serialização — o texto
+// guardado no estado só tinha "Lacrado". O Walter confirmou que os dois são
+// seminovo. Reclassifica o de R$ 6.440 pra As-is no estado do servidor.
+// Roda uma só vez (arquivo marcador).
+try{
+  const MARCA_PP=path.join(__dirname,'.fix-prophone-asis-20261209');
+  if(!fs.existsSync(MARCA_PP)){
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !/pro phone/i.test(e.store||'')) continue;
+      const linhas=String(e.text||'').split('\n');
+      const novas=linhas.map(ln=>{
+        if(ln==='iphone 17 pro 256GB Laranja-cósmico Lacrado R$ 6440'){ mudou=true; return 'iphone 17 pro 256GB Laranja-cósmico As-is R$ 6440'; }
+        return ln;
+      });
+      if(mudou) e.text=novas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção Pro Phone: iPhone 17 Pro 256GB Laranja R$ 6440 Lacrado -> As-is'); }
+    try{ fs.writeFileSync(MARCA_PP,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção Pro Phone falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

@@ -212,8 +212,12 @@
 <div id="aguardandoOverlay" class="login-overlay" style="display:none">
   <div class="login-card">
     <h2>⏳ Aguardando aprovação</h2>
-    <p>Seu cadastro foi criado. O Walter precisa aprovar seu acesso antes de você ver os preços. Assim que ele aprovar, é só recarregar esta página.</p>
-    <button class="primary" onclick="logout()">Sair</button>
+    <p>Seu cadastro foi criado. Assine abaixo para liberar o acesso na hora, ou aguarde o Walter aprovar seu acesso. Assim que liberar, é só recarregar esta página.</p>
+    <button class="primary" id="assinarBtn" onclick="assinarBuscador()" style="margin-bottom:10px">💳 Assinar — R$ 149,99/mês</button>
+    <p style="font-size:12px">Assinatura mensal no Mercado Pago (Pix ou cartão), renova todo mês. Depois que o pagamento for confirmado, o acesso é liberado sozinho.</p>
+    <button class="ghost" onclick="verificarAcesso()" style="width:100%;padding:10px">Já paguei — verificar acesso</button>
+    <button class="ghost" onclick="logout()" style="width:100%;padding:10px;margin-top:10px">Sair</button>
+    <div id="assinarErr" class="login-err"></div>
   </div>
 </div>
 <header>
@@ -380,11 +384,31 @@ async function aposLogin(){
 async function checarAprovacao(){
   SB_APROVADO = false;
   try{
-    const { data } = await sb.from('buscador_assinantes').select('ativo')
+    const { data } = await sb.from('buscador_assinantes').select('ativo,expira_em')
       .eq('user_id', SB_USER.id).maybeSingle();
-    SB_APROVADO = !!(data && data.ativo);
+    // vencido conta como não aprovado: cai na tela de aguardando, com o botão de assinar (renovar)
+    SB_APROVADO = !!(data && data.ativo && (!data.expira_em || new Date(data.expira_em) > new Date()));
   }catch{}
   return SB_APROVADO;
+}
+/* ---------- ASSINATURA MERCADO PAGO (R$ 149,99/mês; libera sozinho após o pagamento) ---------- */
+async function assinarBuscador(){
+  const err = document.getElementById('assinarErr');
+  const btn = document.getElementById('assinarBtn');
+  if(!SB_USER){ err.textContent = 'Entre com sua conta primeiro.'; return; }
+  err.textContent = 'Abrindo o Mercado Pago…';
+  btn.disabled = true;
+  try{
+    const { data, error } = await sb.functions.invoke('criar-assinatura-buscador', { body: { email: SB_USER.email } });
+    if(error || !data || !data.url){ err.textContent = 'Não foi possível abrir o pagamento. Tente de novo.'; btn.disabled = false; return; }
+    location.href = data.url;
+  }catch(e){ err.textContent = 'Não foi possível abrir o pagamento. Tente de novo.'; btn.disabled = false; }
+}
+async function verificarAcesso(){
+  const err = document.getElementById('assinarErr');
+  err.textContent = 'Verificando…';
+  await aposLogin();
+  if(!SB_APROVADO && !SB_IS_ADMIN) err.textContent = 'Ainda não liberado. Se já pagou, aguarde a confirmação do Mercado Pago (alguns minutos) e toque de novo.';
 }
 async function logout(){ try{ await sb.auth.signOut(); }catch{} location.reload(); }
 /* ---------- APROVAR CADASTROS (só o admin vê) ---------- */

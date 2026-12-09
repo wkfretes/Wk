@@ -598,6 +598,10 @@ function parseLoja(text, store, contact){
   // Normaliza pra "128GB CPO" pra condição, nome e armazenamento lerem certo.
   text=String(text||'').replace(/(\d+)\s*cpo\b/gi, '$1GB CPO');
   let header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, pendingColors=[];
+  // Prefixo de acessório: quando o tipo do acessório vem numa linha sozinha como
+  // título (ex.: "SMART FOLIO" e na linha de baixo "iPad Air 13\" Preto R$ 980"),
+  // o título vale como prefixo do próximo produto — senão o item vira o tablet.
+  let prefixoAcessorio=null;
   const flushPending=()=>{ if(pendingColors.length && header && headerPrice!=null){ for(const cc of pendingColors) records.push({...header,price:headerPrice,store,contact,cond:headerCond||'Lacrado',color:cc,raw:''}); pendingColors=[]; } };
   const records=[];
   for(let raw of String(text||'').split('\n')){
@@ -609,14 +613,31 @@ function parseLoja(text, store, contact){
     if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim().replace(/^[*\s]+|[*\s]+$/g,''))){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
     }
-    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; continue; }
+    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; continue; }
     // divisor só de traços (━━━) separa modelos DENTRO da mesma seção — não zera a seção
     // (ex.: "IPHONES SEMINOVOS" com ━━━ entre cada modelo). Só um divisor de marca/tipo zera.
-    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; }
+    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; }
     let prices=extractPrices(line);
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
     const model=parseModel(modelSrc);
+    // Prefixo de acessório: título só com o tipo do acessório (ex.: "SMART FOLIO"
+    // sozinho) vale como prefixo do próximo produto (ex.: "iPad Air 13\"" vira
+    // "smart folio ipad air"). Sem isso o item perde o acessório e vira o tablet.
+    // 1) Aplica o prefixo de uma linha ANTERIOR ao modelo atual — salvo se o modelo
+    // atual já é um acessório (ex.: "SMART KEYBOARD" não herda "smart folio").
+    const ehAcessorio = model && /^(smart\s+folio|smart\s+keyboard|magic\s+keyboard|magic\s+mouse|magic\s+trackpad|apple\s+pencil|pencil)\b/i.test(model.name);
+    if(model && prefixoAcessorio && !ehAcessorio && !model.name.toLowerCase().includes(prefixoAcessorio)){
+      model.name=prefixoAcessorio+' '+model.name;
+    }
+    if(model && prefixoAcessorio && !ehAcessorio) prefixoAcessorio=null;
+    // 2) Detecta se ESTA linha é um título só com o tipo do acessório e guarda
+    // como prefixo pro próximo produto.
+    if(!prices.length){
+      const txtAcess=clean(line).toLowerCase().replace(/\s+/g,' ').trim();
+      const mAcess=txtAcess.match(/^(smart\s+folio|smart\s+keyboard|magic\s+keyboard(\s+folio)?|magic\s+mouse|magic\s+trackpad|apple\s+pencil|pencil)$/);
+      if(mAcess) prefixoAcessorio=mAcess[1].replace(/\s+/g,' ');
+    }
     // preço de 3 dígitos sem R$ (ex.: "🤍WHITE 900", "🖤BLACK 700"): só vale numa linha
     // de continuação (sem modelo), pra não confundir com "IPHONE 15 256" sem GB
     // linha de bateria ("🔋bateria 100", "🔋 100", "🪫90") NÃO é preço: o "100" não pode virar R$ 100
@@ -679,6 +700,7 @@ function parseLoja(text, store, contact){
     } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || 'Lacrado';
       headerPrice=prices[0]; headerPriceFromModel=false;
+      prefixoAcessorio=null;
       // "(CAIXA ABERTA)" vale só pra essa oferta, não contamina as próximas cores do modelo
       if(!/caixa\s*aberta/i.test(line)) headerCond=cond;
       // a cor da linha soma às pendentes (não escolhe uma ou outra): evita perder a cor
@@ -692,6 +714,7 @@ function parseLoja(text, store, contact){
       for(const p of prices) for(const cc of cols) records.push({...header,price:p,store,contact,cond,storage:stor,ram,color:cc,raw:line.trim()});
       pendingColors=[];
     } else if(!prices.length && colsLine.length && header && !ehRodape && headerPrice!=null && headerPriceFromModel){
+      prefixoAcessorio=null;
       for(const cc of colsLine) records.push({...header,price:headerPrice,store,contact,cond:lc||headerCond||'Lacrado',color:cc,raw:line.trim()});
     } else if(!prices.length && colsLine.length && header && !ehRodape){
       // cor sem preço na linha: vale pro preço da próxima linha (ex.: "🩵 TEAL" / "💙 ULTRAMARINE" / "R$ 4.350",

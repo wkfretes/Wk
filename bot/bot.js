@@ -14,7 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
-import { gerarListas, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao } from './listas.js';
+import { gerarListas, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao, mesclarListas } from './listas.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE = path.join(__dirname, 'estado.json');
@@ -567,7 +567,12 @@ async function main(){
       let nomeFinal=nome;
       if(antigo){ const af=ehFallbackLoja(antigo.store), nf=ehFallbackLoja(nome); nomeFinal=(af&&!nf)?nome:antigo.store; }
       const al=apelido(nomeFinal); if(al) nomeFinal=al; // "Loja 0742" vira "HM COMPANY" (mesma loja, outro número)
-      estado.lojas[chave]={ store:nomeFinal, contact: tel?('+'+tel):(antigo?.contact||''), text:texto, at:Date.now() };
+      // MESCLA (não substitui): a lista nova atualiza os preços e soma os produtos
+      // novos, mas os produtos da lista antiga que não aparecem na nova CONTINUAM.
+      // Nada some — regra do Walter (09/12/2026).
+      const contatoFinal=tel?('+'+tel):(antigo?.contact||'');
+      const textoMesclado=antigo ? mesclarListas(antigo.text, texto, nomeFinal, contatoFinal) : texto;
+      estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoMesclado, at:Date.now() };
       salvarEstado(); dirty=true; checarMudancaPreco();
       console.log(`📥 lista de "${nome}" ${tel?('— '+tel):'— (sem número; botão fica oculto)'}`);
     }

@@ -58,7 +58,7 @@ const GEMINI_KEY = (CFG.gemini_api_key && !String(CFG.gemini_api_key).includes('
 const INSTRUCOES_IA = carregarInstrucoes();
 if (!GEMINI_KEY) console.log('  ℹ️ IA desligada: sem gemini_api_key no config.json — o parser trabalha sozinho.');
 else if (!INSTRUCOES_IA) console.log('  ⚠️ IA desligada: instrucoes-ia-bot.md não encontrado — o parser trabalha sozinho.');
-else console.log('  🤖 IA ligada (Gemini Lite, grátis): reforço quando o parser falhar.');
+else console.log('  🤖 IA ligada (Gemini Lite, grátis): confere todas as listas.');
 
 // data LOCAL (não UTC) — importante para o reset das 23:00 bater com o horário daqui
 function hoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -735,8 +735,9 @@ async function main(){
       // Nada some — regra do Walter (09/12/2026).
       const contatoFinal=tel?('+'+tel):(antigo?.contact||'');
       const textoMesclado=antigo ? mesclarListas(antigo.text, texto, nomeFinal, contatoFinal) : texto;
-      // Reforço de IA (Lite): se o parser não entendeu a lista nova, a IA completa
-      // o que faltou. Não reinicia no meio da chamada (ocupado=true) e nunca quebra
+      // IA (Lite) confere TODA lista nova: compara com o parser e corrige
+      // preço/condição quando discordam, e soma o que o parser perdeu.
+      // Não reinicia no meio da chamada (ocupado=true) e nunca quebra
       // o fluxo: se a IA falhar, o bot segue só com o parser.
       let textoFinal=textoMesclado;
       if(GEMINI_KEY && INSTRUCOES_IA){

@@ -1048,6 +1048,9 @@ function validarRegistros(records){
     const precoMax=/macbook|mac studio|\bimac\b/.test(nome)?60000:30000;
     if(!(r.price>=precoMin && r.price<=precoMax)) continue;
     if(!nome.trim()) continue;
+    // iPhone sem número de modelo ("iphone 128GB", sem 11–18 ou Duo) não é produto:
+    // é preço de outro aparelho que grudou num "iPhone" solto. Descarta.
+    if(r.brand==='iphone' && !/\b1[1-8]e?\b|\bduo\b/.test(nome)) continue;
     if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)) continue;
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)) continue;
     validos.push(r);

@@ -78,6 +78,33 @@ function contatoPadrao(nome){
 // Loja fora do contatos.json mantém o número que já tinha (ex.: o que o WhatsApp entregou).
 function aplicarContatos(){ for (const k in estado.lojas){ const e = estado.lojas[k]; const c = contatoPadrao(e.store); if (c) e.contact = '+'+c; } }
 aplicarContatos(); salvarEstado();
+
+// ---------- CORREÇÃO ÚNICA 2026-12-09: EMILIO SHOP — lacrados que eram seminovo ----------
+// A lista da EMILIO de 09/12 ("CHEGUO SEMI NOVO 🇺🇸", 31 iPhones) foi lida como
+// Lacrado porque o cabeçalho não era reconhecido pelo parser. O Walter confirmou
+// que ela NÃO postou lista de lacrado hoje — os 24 iPhones "Lacrado" dela no
+// estado são todos seminovo lidos errado (conferido item a item contra a lista
+// colada: 24/24). Reclassifica esses iPhones pra Seminovo no texto guardado.
+// Roda uma só vez (arquivo marcador); depois disso o parser corrigido + a
+// mescla cuidam das próximas listas sozinhos.
+try{
+  const MARCA_EMILIO=path.join(__dirname,'.fix-emilio-lacrado-20261209');
+  if(!fs.existsSync(MARCA_EMILIO)){
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !/EMILIO/i.test(e.store||'')) continue;
+      const linhas=String(e.text||'').split('\n');
+      const novas=linhas.map(ln=>{
+        if(/iphone/i.test(ln) && /\bLacrado\b/.test(ln)){ mudou=true; return ln.replace(/\bLacrado\b/,'Seminovo'); }
+        return ln;
+      });
+      if(mudou) e.text=novas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção EMILIO: iPhones Lacrado -> Seminovo (lista 09/12 era toda seminovo)'); }
+    try{ fs.writeFileSync(MARCA_EMILIO,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção EMILIO falhou:', err.message); }
 // ------------------------------------------------------
 
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------

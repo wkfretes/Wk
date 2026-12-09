@@ -15,6 +15,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
 import { gerarListas, gerarListasOutros, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao, mesclarListas } from './listas.js';
+import { tentarReforcoIA, carregarInstrucoes } from './ia.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE = path.join(__dirname, 'estado.json');
@@ -45,6 +46,19 @@ const SUPABASE_KEY = (CFG.supabase_service_key && !String(CFG.supabase_service_k
   ? String(CFG.supabase_service_key) : '';
 let avisoSupabaseJaDado=false;
 // ----------------------------
+
+// ---------- IA DE REFORÇO (Gemini Lite, plano grátis) ----------
+// O parser continua sendo o principal. A IA só entra quando o parser falha
+// numa lista (0 registros ou linhas descartadas) — ver ia.js. A chave vem do
+// config.json (gemini_api_key); sem ela, a IA fica desligada e o bot segue só
+// com o parser. As instruções vêm de instrucoes-ia-bot.md, que a Joia atualiza
+// pelo auto-update junto com os outros arquivos.
+// ------------------------------------------------------
+const GEMINI_KEY = (CFG.gemini_api_key && !String(CFG.gemini_api_key).includes('COLE_')) ? String(CFG.gemini_api_key) : '';
+const INSTRUCOES_IA = carregarInstrucoes();
+if (!GEMINI_KEY) console.log('  ℹ️ IA desligada: sem gemini_api_key no config.json — o parser trabalha sozinho.');
+else if (!INSTRUCOES_IA) console.log('  ⚠️ IA desligada: instrucoes-ia-bot.md não encontrado — o parser trabalha sozinho.');
+else console.log('  🤖 IA ligada (Gemini Lite, grátis): reforço quando o parser falhar.');
 
 // data LOCAL (não UTC) — importante para o reset das 23:00 bater com o horário daqui
 function hoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -573,7 +587,7 @@ async function publicar(){
 // O site (index.html) NÃO passa por aqui — a Joia sobe direto no GitHub Pages.
 // Não reinicia no meio de um envio de lista/alerta: marca como pendente e reinicia
 // quando ficar livre. Se o download falhar, mantém os arquivos atuais e tenta depois.
-const ARQUIVOS_AUTO=['bot.js','listas.js','contatos.json','apelidos.json'];
+const ARQUIVOS_AUTO=['bot.js','listas.js','contatos.json','apelidos.json','ia.js','instrucoes-ia-bot.md'];
 const URL_AUTO=(f)=>`https://raw.githubusercontent.com/${CFG.github_owner}/${CFG.github_repo}/${BRANCH}/bot/${f}`;
 let ocupado=false; // enviando lista/alerta agora
 let atualizacaoPendente=false;
@@ -721,7 +735,17 @@ async function main(){
       // Nada some — regra do Walter (09/12/2026).
       const contatoFinal=tel?('+'+tel):(antigo?.contact||'');
       const textoMesclado=antigo ? mesclarListas(antigo.text, texto, nomeFinal, contatoFinal) : texto;
-      estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoMesclado, at:Date.now() };
+      // Reforço de IA (Lite): se o parser não entendeu a lista nova, a IA completa
+      // o que faltou. Não reinicia no meio da chamada (ocupado=true) e nunca quebra
+      // o fluxo: se a IA falhar, o bot segue só com o parser.
+      let textoFinal=textoMesclado;
+      if(GEMINI_KEY && INSTRUCOES_IA){
+        ocupado=true;
+        try{ textoFinal=await tentarReforcoIA(texto, textoMesclado, nomeFinal, contatoFinal, INSTRUCOES_IA, GEMINI_KEY); }
+        catch(e){ console.log('  ⚠️ reforço de IA falhou:', e.message); }
+        finally{ ocupado=false; }
+      }
+      estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoFinal, at:Date.now() };
       salvarEstado(); dirty=true; checarMudancaPreco();
       console.log(`📥 lista de "${nome}" ${tel?('— '+tel):'— (sem número; botão fica oculto)'}`);
     }

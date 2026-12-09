@@ -1,3 +1,4 @@
+<!-- deploy-fix 2026-12-09 -->
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -212,7 +213,7 @@
 <div id="aguardandoOverlay" class="login-overlay" style="display:none">
   <div class="login-card">
     <h2>⏳ Aguardando aprovação</h2>
-    <p>Seu cadastro foi criado. Assine abaixo para liberar o acesso na hora, ou aguarde o Walter aprovar seu acesso. Assim que liberar, é só recarregar esta página.</p>
+    <p>Seu cadastro foi criado. Assine abaixo para liberar o acesso na hora, ou aguarde a aprovação do seu acesso. Assim que liberar, é só recarregar esta página.</p>
     <button class="primary" id="assinarBtn" onclick="assinarBuscador()" style="margin-bottom:10px">💳 Assinar — R$ 149,99/mês</button>
     <p style="font-size:12px">Assinatura mensal no Mercado Pago (Pix ou cartão), renova todo mês. Depois que o pagamento for confirmado, o acesso é liberado sozinho.</p>
     <button class="ghost" onclick="verificarAcesso()" style="width:100%;padding:10px">Já paguei — verificar acesso</button>
@@ -309,7 +310,7 @@ function alternarModoAuth(e){
   document.getElementById('loginBtn').textContent = MODO_AUTH === 'cadastro' ? 'Criar conta' : 'Entrar';
   document.getElementById('loginToggle').textContent = MODO_AUTH === 'cadastro' ? 'Já tenho conta' : 'Criar conta';
   document.getElementById('loginSub').textContent = MODO_AUTH === 'cadastro'
-    ? 'Crie sua conta — o Walter aprova seu acesso depois' : 'Acesso restrito — entre com seu email e senha';
+    ? 'Crie sua conta — seu acesso é aprovado depois' : 'Acesso restrito — entre com seu email e senha';
   document.getElementById('loginErr').textContent = '';
 }
 /* ---------- TURNSTILE (captcha do Supabase; mesmo do WK Sistemas) ---------- */
@@ -352,7 +353,7 @@ async function tentarLogin(e){
       const { error } = await sb.auth.signUp({ email, password: senha,
         options: { captchaToken, data: { nome } } });
       if(error){ err.textContent = traduzErroAuth(error.message); return; }
-      err.textContent = 'Conta criada! Confira seu email para confirmar e aguarde a aprovação do Walter.';
+      err.textContent = 'Conta criada! Confira seu email para confirmar e aguarde a aprovação.';
       return;
     }
     const { error } = await sb.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });

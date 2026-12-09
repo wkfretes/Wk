@@ -145,7 +145,10 @@ try{
 // As-is e vitrine). Reclassifica os 7 pra As-is no estado do servidor.
 // Roda uma só vez (arquivo marcador).
 try{
-  const MARCA_PP=path.join(__dirname,'.fix-prophone-asis-20261209');
+  // ATENÇÃO: o marcador mudou (.fix-prophone-asis7-...) porque a primeira versão
+  // desta migração (.fix-prophone-asis-20261209) só corrigia o R$ 6.440 e já
+  // criou o marcador no servidor — com o mesmo nome, o bot pularia os outros 6.
+  const MARCA_PP=path.join(__dirname,'.fix-prophone-asis7-20261209');
   if(!fs.existsSync(MARCA_PP)){
     const PP_ASIS=[
       'iphone 17 pro max 512GB Azul-intenso Lacrado R$ 7890',

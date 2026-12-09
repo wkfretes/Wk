@@ -102,7 +102,7 @@ const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space g
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
   'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
-  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
+  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
@@ -211,6 +211,7 @@ function parseModel(line){
   else if(/\bvivo ?active\b|\bvivoctive\b/.test(low)) brand='garmin';   // "VIVOCTIVE 5" (fornecedor escreve sem A) é Garmin, mesmo sem a palavra GARMIN na linha
   else if(/\bmi\s*band\b/.test(low)) brand='xiaomi';   // "Mi band 9 active" é Xiaomi, mesmo sem a palavra XIAOMI na linha
   else if(/\bwatch\s+[456]\b/.test(low) && !/series|ultra|\bse\b|apple/.test(low)) brand='xiaomi';   // "Watch 5 active" é Xiaomi Watch; Apple Watch vem como "Apple Watch"/"Series"/"Ultra"/"SE"
+  else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
@@ -835,3 +836,104 @@ export function gerarListas(lojas, margem=50){
   return {lista1:l1, lista2:l2, modelos:grupos.length, ofertas:grupos.reduce((s,g)=>s+g.offers.length,0), geradoEm:new Date().toISOString()};
 }
 export { parseLoja, brl, formatarFone };
+
+// ---------- Listas de iPad / MacBook / Apple Watch (mesmo esquema do iPhone) ----------
+// Só Lacrado, igual à lista de iPhone. Agrupa por produto + modelo + RAM + armazenamento
+// + tela/tamanho (MacBook 13" e 15" são produtos diferentes; no Watch o tamanho já vem
+// no nome, ex.: "watch s11 42"). Dentro do modelo, menor preço por cor.
+function tipoOutro(r){
+  if(r.brand==='ipad') return 'iPad';
+  if(r.brand==='macbook') return 'MacBook';
+  if(String(r.name||'').startsWith('watch')) return 'Apple Watch';
+  return null;
+}
+function gruposOutros(lojas){
+  const lista=Array.isArray(lojas) ? lojas : Object.values(lojas||{});
+  let recs=[];
+  for(const l of lista) recs.push(...parseLoja(l.text, l.store, l.contact));
+  recs=recs.filter(r=>r.cond==='Lacrado' && tipoOutro(r));
+  if(!recs.length) return null;
+  const map=new Map();
+  for(const r of recs){
+    const tipo=tipoOutro(r);
+    const k=tipo+' | '+r.name+' | '+(r.storage||'')+' | '+(r.ram||'')+' | '+(r.size||'');
+    if(!map.has(k)) map.set(k,[]);
+    map.get(k).push(r);
+  }
+  const ordemTipo={'iPad':0,'MacBook':1,'Apple Watch':2};
+  return [...map.entries()].map(([k,rs])=>{
+    rs.sort((a,b)=>a.price-b.price);
+    const tipo=k.split(' | ')[0];
+    return {key:k, tipo, name:rs[0].name, storage:rs[0].storage, ram:rs[0].ram, size:rs[0].size, offers:rs, min:rs[0].price};
+  }).sort((a,b)=>(ordemTipo[a.tipo]-ordemTipo[b.tipo]) || a.name.localeCompare(b.name) || (a.storage||'').localeCompare(b.storage||'') || a.min-b.min);
+}
+// Título do modelo: nome + RAM + armazenamento + tela (só se a tela não estiver no nome).
+function tituloOutro(g, cor){
+  let t=titleCase(g.name);
+  if(g.ram) t+=' '+g.ram;
+  if(g.storage) t+=' '+g.storage;
+  if(g.size){
+    const num=String(g.size).replace(/[^0-9.]/g,'');
+    if(num && !new RegExp('\\b'+num+'\\b').test(g.name)) t+=' '+g.size;
+  }
+  if(cor) t+=' '+cor;
+  return t.replace(/\s+/g,' ').trim();
+}
+export function gerarListasOutros(lojas, margem=50){
+  const grupos=gruposOutros(lojas);
+  if(!grupos) return null;
+  const agora=new Date();
+  const data=agora.toLocaleDateString('pt-BR');
+  const hora=agora.toTimeString().slice(0,5);
+  const porCor=(g)=>{
+    const m=new Map();
+    for(const o of g.offers){
+      const cor=o.color||'';
+      if(!m.has(cor) || o.price<m.get(cor).price || (o.price===m.get(cor).price && o.contact && !m.get(cor).contact)) m.set(cor,o);
+    }
+    return [...m.entries()].sort((a,b)=>a[1].price-b[1].price);
+  };
+  const tipos=['iPad','MacBook','Apple Watch'];
+  // ---- Lista interna: menor preço POR COR + loja + telefone, sem margem ----
+  let l1=`💻 MENORES PREÇOS — IPAD, MACBOOK E APPLE WATCH\n🗓️ ${data} — ${hora} • controle interno\n`;
+  for(const tipo of tipos){
+    const gs=grupos.filter(g=>g.tipo===tipo);
+    if(!gs.length) continue;
+    l1+=`\n*${tipo==='Apple Watch'?'⌚':tipo==='MacBook'?'💻':'📱'} ${tipo}*\n`;
+    for(let gi=0; gi<gs.length; gi++){
+      const g=gs[gi];
+      if(gi>0) l1+='\n';
+      const cores=porCor(g);
+      const comCor=cores.filter(([cor])=>cor);
+      if(comCor.length){
+        for(const [cor,o] of comCor){
+          const fone=formatarFone(o.contact);
+          l1+=`• ${tituloOutro(g, cor)} — ${brl(o.price)} — ${o.store||'—'}${fone?(' '+fone):''}\n`;
+        }
+      } else {
+        const o=cores[0][1];
+        const fone=formatarFone(o.contact);
+        l1+=`• ${tituloOutro(g, '')} — ${brl(o.price)} — ${o.store||'—'}${fone?(' '+fone):''}\n`;
+      }
+    }
+  }
+  // ---- Lista p/ cliente: menor preço POR COR, +margem, sem loja ----
+  let l2=`💻 IPAD, MACBOOK E APPLE WATCH\n🗓️ ${data} — ${hora}\n`;
+  for(const tipo of tipos){
+    const gs=grupos.filter(g=>g.tipo===tipo);
+    if(!gs.length) continue;
+    l2+=`\n*${tipo==='Apple Watch'?'⌚':tipo==='MacBook'?'💻':'📱'} ${tipo}*\n`;
+    for(const g of gs){
+      l2+=`\n*${tituloOutro(g, '')}*\n`;
+      const cores=porCor(g).filter(([cor,o])=>true);
+      const comCor=cores.filter(([cor])=>cor);
+      if(comCor.length){
+        for(const [cor,o] of comCor) l2+=`• ${cor} — ${brl(o.price+margem)}\n`;
+      } else {
+        l2+=`• ${brl(cores[0][1].price+margem)}\n`;
+      }
+    }
+  }
+  l2+=`\nConsulte a disponibilidade antes de fechar.`;
+  return {lista1:l1, lista2:l2, modelos:grupos.length, ofertas:grupos.reduce((s,g)=>s+g.offers.length,0), geradoEm:new Date().toISOString()};
+}

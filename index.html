@@ -564,7 +564,7 @@ const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space g
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
   'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
-  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal'];
+  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
@@ -692,6 +692,7 @@ function parseModel(line){
   else if(/\bvivo ?active\b|\bvivoctive\b/.test(low)) brand='garmin';   // "VIVOCTIVE 5" (fornecedor escreve sem A) é Garmin, mesmo sem a palavra GARMIN na linha
   else if(/\bmi\s*band\b/.test(low)) brand='xiaomi';   // "Mi band 9 active" é Xiaomi, mesmo sem a palavra XIAOMI na linha
   else if(/\bwatch\s+[456]\b/.test(low) && !/series|ultra|\bse\b|apple/.test(low)) brand='xiaomi';   // "Watch 5 active" é Xiaomi Watch; Apple Watch vem como "Apple Watch"/"Series"/"Ultra"/"SE"
+  else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||

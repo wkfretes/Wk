@@ -941,7 +941,7 @@ export function gerarListas(lojas, margem=50){
 
   return {lista1:l1, lista2:l2, modelos:grupos.length, ofertas:grupos.reduce((s,g)=>s+g.offers.length,0), geradoEm:new Date().toISOString()};
 }
-export { parseLoja, brl, formatarFone };
+export { parseLoja, brl, formatarFone, serializarRegistro, validarRegistros };
 
 // ---------- Listas de iPad / MacBook / Apple Watch (mesmo esquema do iPhone) ----------
 // Só Lacrado, igual à lista de iPhone. Agrupa por produto + modelo + RAM + armazenamento

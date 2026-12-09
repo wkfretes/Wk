@@ -528,7 +528,7 @@ function validarRegistros(records){
     // iPhone sem número de modelo ("iphone 128GB", sem 11–18) não é produto:
     // é preço de outro aparelho (ex.: Oukitel/X26 R$ 690) que grudou num "iPhone"
     // solto. Descarta — senão vira um card "iPhone 128GB R$ 690" errado no site.
-    if(r.brand==='iphone' && !/\b1[1-8]e?\b/.test(nome)){ problemasValidacao.push(`iphone sem modelo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
+    if(r.brand==='iphone' && !/\b1[1-8]e?\b|\bduo\b/.test(nome)){ problemasValidacao.push(`iphone sem modelo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     // Correção de typo do fornecedor (autorizada pelo Walter 08/12): Vivoactive 5 Branco
     // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.
     if(/vivo ?active|vivoctive/.test(nome) && /\b5\b/.test(nome) && r.color==='Branco' && r.price===100) r.price=1100;

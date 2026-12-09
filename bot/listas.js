@@ -114,7 +114,7 @@ const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space g
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
   'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
-  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial'];
+  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial','meia noite','bord','estelar'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
@@ -256,7 +256,7 @@ function lineCond(line){
   // "não ativado" NÃO força Lacrado: seminovo também pode nunca ter sido ativado (vitrine, garantia).
   // Sem seção, o padrão já é Lacrado; com seção Seminovo, a seção vence.
   if(/ativad[oa]/.test(l) && !/n[aã]o\s+ativad/.test(l)) return 'Seminovo';
-  if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
+  if(/\basis\b|\bassis\b|as[\s-]*is/.test(l)) return 'As-is';
   // Bateria (%, 🔋, 🪫) vence "lacrado": aparelho com saúde de bateria <100%
   // já foi usado, não é lacrado — mesmo que a linha/seção diga "lacrado".
   if(/🔋|🪫|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // 🪫 (bateria fraca) é o emoji que as listas de swap usam
@@ -328,7 +328,7 @@ function officialColor(line, modelName){
   }
   // iPhone 18 Pro / Pro Max
   if(/iphone 18 pro/.test(m)){
-    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|vinho|cherry|vermelho|\bred\b/)) return 'Bordô';
+    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|\bbord\b|vinho|cherry|vermelho|\bred\b/)) return 'Bordô';
     if(has(/glacier|glacial|clacier/)) return 'Glacial';
     if(has(/silver|prata|prateado/)) return 'Prateado';
     if(has(/\bpreto\b|\bblack\b/)) return 'Preto';

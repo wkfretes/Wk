@@ -56,7 +56,7 @@ function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
 const RAM_VALUES=[2,3,4,6,8,12,16,24,32,36,48,64];
 const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
 function parseSpecs(text){
-  let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
+  let t=String(text).toLowerCase().replace(/1\s*tera/g,'1tb').replace(/\b([12])\s*t\b/g,'$1tb').replace(/\b(\d+)\s*gigas?\b/g,'$1gb');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g\b/g,'$1gb');
   // "8GB/512", "8GB/ 256" = RAM com GB / armazenamento sem GB
   let mg=t.match(/\b(\d{1,2})\s*gb\s*[\\/+]\s*(\d{2,4})\b/);
@@ -145,6 +145,7 @@ function cleanName(text){
   n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
   n=n.replace(/\bram\b/g,' ');
   n=n.replace(/1\s*tera|tera/g,' ');
+  n=n.replace(/\b[12]\s*t\b/g,' '); // "1T"/"2T" solto é 1TB/2TB (ex.: "IPHONE DUO 1T") — sem isso o "1t" ficava no nome e o armazenamento vinha null
   // variantes: HN / E-Sim / LL/A / J/P e "ativado" (condição, não nome)
   n=n.replace(/\bhn\b/g,' ');
   n=n.replace(/\be[-\s]?sim(\s+chip)?\b/g,' ');

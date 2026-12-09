@@ -240,9 +240,11 @@ function lineCond(line){
   // Sem seção, o padrão já é Lacrado; com seção Seminovo, a seção vence.
   if(/ativad[oa]/.test(l) && !/n[aã]o\s+ativad/.test(l)) return 'Seminovo';
   if(/\basis\b|\bassis\b|as is/.test(l)) return 'As-is';
+  // Bateria (%, 🔋, 🪫) vence "lacrado": aparelho com saúde de bateria <100%
+  // já foi usado, não é lacrado — mesmo que a linha/seção diga "lacrado".
+  if(/🔋|🪫|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // 🪫 (bateria fraca) é o emoji que as listas de swap usam
   if(/lacrad|lacre|novo/.test(l)) return 'Lacrado';
   if(/\bgrade\b/.test(l)) return 'Seminovo';
-  if(/🔋|🪫|bateria|\b\d{2,3}\s*%/.test(line)) return 'Seminovo';   // 🪫 (bateria fraca) é o emoji que as listas de swap usam
   return null;
 }
 function isSectionCond(line){
@@ -544,6 +546,25 @@ function validarRegistros(records){
     if(/cpo|vitrin|swap|seminovo|usado|lacrado/i.test(nome)){ problemasValidacao.push(`nome com lixo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)){ problemasValidacao.push(`condição errada (Lacrado mas a linha fala usado/CPO) "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     validos.push(r);
+  }
+  // Lacrado mais barato que o Seminovo do mesmo produto (mesma loja, modelo,
+  // armazenamento, RAM, tela, variante, cor): lacrado de verdade sempre custa
+  // mais que usado. É erro de classificação da lista (ex.: EMILIO SHOP, 11
+  // iPhones lacrados mais baratos que o seminovo igual) — reclassifica pra
+  // Seminovo em vez de mostrar um "lacrado" impossível no site.
+  const menorSemi=new Map();
+  for(const r of validos){
+    if(r.cond==='Seminovo'){
+      const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
+      if(!menorSemi.has(k) || r.price<menorSemi.get(k)) menorSemi.set(k,r.price);
+    }
+  }
+  for(const r of validos){
+    if(r.cond==='Lacrado'){
+      const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
+      const ps=menorSemi.get(k);
+      if(ps!=null && r.price<ps) r.cond='Seminovo';
+    }
   }
   return validos;
 }

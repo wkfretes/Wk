@@ -155,7 +155,14 @@ function dedupLojasMap(lojas){
       const a=out[alvo];
       if(ehFallbackLoja(a.store) && !ehFallbackLoja(v.store)) a.store=v.store;
       if(!a.contact && v.contact) a.contact=v.contact;
-      if((v.at||0)>(a.at||0)){ a.text=v.text; a.at=v.at; }
+      // Mesma loja em 2 entradas (ex.: ALXP e Loja 4508, mesmo telefone): junta as
+      // listas em vez de trocar uma pela outra — senão os produtos da lista mais
+      // velha somem. mesclarListas preserva os produtos antigos e atualiza preços.
+      try{
+        const vNova=(v.at||0)>=(a.at||0);
+        a.text=mesclarListas(vNova?a.text:v.text, vNova?v.text:a.text, a.store, a.contact||v.contact||'');
+      }catch{ if((v.at||0)>(a.at||0)){ a.text=v.text; } }
+      a.at=Math.max(a.at||0, v.at||0);
     } else out[k]={...v};
   }
   return out;

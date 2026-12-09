@@ -107,6 +107,35 @@ try{
 }catch(err){ console.log('  ⚠️ correção EMILIO falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- CORREÇÃO ÚNICA 2026-12-09: MacBook Pro 14" lido como iPhone 15 ----------
+// A HYH posta o MacBook Pro 14" em linhas sem a palavra "MacBook" (só tela 14",
+// RAM, cor e preço), e o parser colava essas linhas no header do iPhone 15,
+// criando "iphone 15 128GB 14"" (R$ 8.200–22.100) no estado. O parser já foi
+// corrigido (não cola mais), mas o texto guardado no estado.json ainda tem as
+// 6 linhas erradas — e o bot republica o estado, revertendo o conserto feito
+// direto no Supabase/GitHub. Reclassifica essas linhas pra "macbook pro 14"".
+// Roda uma só vez (arquivo marcador).
+try{
+  const MARCA_MB14=path.join(__dirname,'.fix-macbook14-20261209');
+  if(!fs.existsSync(MARCA_MB14)){
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !e.text) continue;
+      const linhas=String(e.text).split('\n');
+      const novas=linhas.map(ln=>{
+        const m=ln.match(/^iphone 15 128GB( 16GB RAM)? (14") /);
+        if(m){ mudou=true; return 'macbook pro'+(m[1]||'')+' '+m[2]+' '+ln.slice(m[0].length); }
+        return ln;
+      });
+      if(mudou) e.text=novas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção MacBook Pro 14": "iphone 15 128GB 14\\"" -> "macbook pro 14\\""'); }
+    try{ fs.writeFileSync(MARCA_MB14,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção MacBook Pro 14" falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

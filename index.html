@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <style>
   :root{
     --bg:#f0f2f5; --panel:#ffffff; --panel2:#f0f4f1; --panel3:#e7ede9;
@@ -196,12 +197,23 @@
 <div id="loginOverlay" class="login-overlay">
   <div class="login-card">
     <h2>Sistema de Mineração</h2>
-    <p>Acesso interno — digite a senha da equipe</p>
+    <p id="loginSub">Acesso restrito — entre com seu email e senha</p>
     <form onsubmit="tentarLogin(event)">
-      <input id="loginPass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Senha" autofocus>
-      <button class="primary" type="submit">Entrar</button>
+      <input id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" style="display:none">
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="Email" autofocus>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="Senha">
+      <div id="ts" style="display:flex;justify-content:center;margin:4px 0 10px"></div>
+      <button class="primary" type="submit" id="loginBtn">Entrar</button>
     </form>
+    <div style="margin-top:12px;font-size:13px"><a href="#" onclick="alternarModoAuth(event)" id="loginToggle">Criar conta</a></div>
     <div id="loginErr" class="login-err"></div>
+  </div>
+</div>
+<div id="aguardandoOverlay" class="login-overlay" style="display:none">
+  <div class="login-card">
+    <h2>⏳ Aguardando aprovação</h2>
+    <p>Seu cadastro foi criado. O Walter precisa aprovar seu acesso antes de você ver os preços. Assim que ele aprovar, é só recarregar esta página.</p>
+    <button class="primary" onclick="logout()">Sair</button>
   </div>
 </div>
 <header>
@@ -244,6 +256,7 @@
       <button class="ghost" onclick="openContacts()">📇 Contatos das lojas</button>
       <button class="ghost" onclick="downloadCSV()">⬇️ Baixar CSV</button>
       <button id="installBtn" class="ghost" onclick="instalarApp()">📲 Instalar app</button>
+      <button id="aprovarBtn" class="ghost hide" onclick="openAprovacoes()">✅ Aprovar cadastros</button>
     </div>
     <div id="list"></div>
   </div>
@@ -257,6 +270,14 @@
     </div>
   </div>
 
+  <div id="apOverlay" class="overlay">
+    <div class="sheet">
+      <div class="sheethead"><b>✅ Aprovar cadastros</b><button onclick="closeAprovacoes()">✕</button></div>
+      <div class="sheetsub">Cadastros aguardando sua aprovação. Quem você aprovar passa a ver os preços. A validade é opcional — deixe em branco para acesso sem vencimento.</div>
+      <div id="apBody"></div>
+    </div>
+  </div>
+
   <div class="note">
     <b>Automático:</b> o bot escuta os grupos do WhatsApp e atualiza esta página sozinho conforme
     as lojas postam. Use <b>Copiar resumo p/ WhatsApp</b> para repassar à equipe, <b>Contatos das lojas</b>
@@ -264,29 +285,139 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ---------- LOGIN INTERNO (senha única; no arquivo fica só o hash SHA-256, não a senha) ---------- */
-const SENHA_HASH = 'e9e5e22def038affef04c1f1239fa8a7daeeea3fc12c7f8b260164544928ff6b';
-async function sha256Hex(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+/* ---------- SUPABASE AUTH (login por email + senha; só assinante aprovado vê os preços) ---------- */
+const SUPABASE_URL = 'https://gzuenkdwiwyjqgomlsqh.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GxMYOzZv3Bq9FSwqwTd3qQ_FMGOTLXi'; // chave publicável do projeto (mesma do WK Sistemas; é pública, vai no JS)
+const ADMIN_EMAIL = 'walterlinfilho@gmail.com';
+let sb = null;
+try{ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY); }
+catch(e){ sb = null; }
+let SB_USER = null;       // usuário logado (supabase auth)
+let SB_APROVADO = false;  // assinante ativo em buscador_assinantes?
+let SB_IS_ADMIN = false;  // email === ADMIN_EMAIL
+let MODO_AUTH = 'login';  // 'login' ou 'cadastro'
+function alternarModoAuth(e){
+  if(e) e.preventDefault();
+  MODO_AUTH = MODO_AUTH === 'login' ? 'cadastro' : 'login';
+  document.getElementById('loginNome').style.display = MODO_AUTH === 'cadastro' ? '' : 'none';
+  document.getElementById('loginBtn').textContent = MODO_AUTH === 'cadastro' ? 'Criar conta' : 'Entrar';
+  document.getElementById('loginToggle').textContent = MODO_AUTH === 'cadastro' ? 'Já tenho conta' : 'Criar conta';
+  document.getElementById('loginSub').textContent = MODO_AUTH === 'cadastro'
+    ? 'Crie sua conta — o Walter aprova seu acesso depois' : 'Acesso restrito — entre com seu email e senha';
+  document.getElementById('loginErr').textContent = '';
+}
+/* ---------- TURNSTILE (captcha do Supabase; mesmo do WK Sistemas) ---------- */
+const TSK = '0x4AAAAAAF9rPMd4AkeK2jKE'; let TST = '', TSW = null;
+const CAPMSG = 'Verificação de segurança não concluída. Aguarde alguns segundos e tente de novo, ou recarregue a página.';
+function ts(n){
+  n = n || 0; const el = document.getElementById('ts'); if(!el) return;
+  if(!window.turnstile){ if(n < 40) setTimeout(()=>ts(n+1), 250); return; }
+  TST = ''; el.innerHTML = '';
+  try{ TSW = turnstile.render(el, { sitekey: TSK, language: 'pt-br',
+    callback: t=>{ TST = t; }, 'expired-callback': ()=>{ TST = ''; }, 'error-callback': ()=>{ TST = ''; } }); }
+  catch(e){ TSW = null; }
+}
+async function tk(){
+  let n = 0;
+  while(!TST && TSW !== null && window.turnstile && n < 60){ await new Promise(r=>setTimeout(r, 250)); n++; }
+  const t = TST; TST = '';
+  try{ if(window.turnstile && TSW !== null) turnstile.reset(TSW); }catch(e){}
+  return t || undefined;
+}
+function mostrarTelaAuth(){ document.getElementById('loginOverlay').style.display = 'flex'; ts(); }
+function esconderTelaAuth(){ document.getElementById('loginOverlay').style.display = 'none'; }
 async function tentarLogin(e){
   if(e) e.preventDefault();
-  const v = document.getElementById('loginPass').value;
+  const email = document.getElementById('loginEmail').value.trim();
+  const senha = document.getElementById('loginPass').value;
+  const nome = document.getElementById('loginNome').value.trim();
   const err = document.getElementById('loginErr');
-  if(!v){ err.textContent = 'Digite a senha.'; return; }
-  if(await sha256Hex(v) === SENHA_HASH){
-    try{ localStorage.setItem('wk_auth','1'); }catch{}
-    document.getElementById('loginOverlay').style.display = 'none';
+  if(!email || !senha){ err.textContent = 'Digite email e senha.'; return; }
+  err.textContent = 'Aguarde…';
+  try{
+    const captchaToken = await tk();
+    if(MODO_AUTH === 'cadastro'){
+      if(!nome){ err.textContent = 'Digite seu nome.'; return; }
+      const { error } = await sb.auth.signUp({ email, password: senha,
+        options: { captchaToken, data: { nome } } });
+      if(error){ err.textContent = traduzErroAuth(error.message); return; }
+      err.textContent = 'Conta criada! Confira seu email para confirmar e aguarde a aprovação do Walter.';
+      return;
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
+    if(error){ err.textContent = traduzErroAuth(error.message); return; }
+    await aposLogin();
+  }catch(ex){ err.textContent = 'Erro de rede. Tente de novo.'; }
+}
+function traduzErroAuth(msg){
+  msg = String(msg||'');
+  if(/captcha/i.test(msg)) return CAPMSG;
+  if(/invalid login credentials/i.test(msg)) return 'Email ou senha incorretos.';
+  if(/email not confirmed/i.test(msg)) return 'Confirme seu email antes de entrar (olhe a caixa de entrada).';
+  if(/user already registered/i.test(msg)) return 'Esse email já tem conta — use "Já tenho conta".';
+  if(/password/i.test(msg) && /at least|6 characters/i.test(msg)) return 'A senha precisa de pelo menos 6 caracteres.';
+  return msg || 'Não foi possível entrar. Tente de novo.';
+}
+async function aposLogin(){
+  if(!sb){ document.getElementById('loginErr').textContent = 'Não foi possível carregar o login (verifique a conexão e recarregue).'; mostrarTelaAuth(); return; }
+  const { data } = await sb.auth.getSession();
+  SB_USER = data?.session?.user || null;
+  if(!SB_USER){ mostrarTelaAuth(); return; }
+  SB_IS_ADMIN = (SB_USER.email||'').toLowerCase() === ADMIN_EMAIL;
+  esconderTelaAuth();
+  await checarAprovacao();
+  if(SB_APROVADO || SB_IS_ADMIN){
+    document.getElementById('aguardandoOverlay').style.display = 'none';
+    if(SB_IS_ADMIN) document.getElementById('aprovarBtn').classList.remove('hide');
+    const live = await tryLiveData(true);
+    if(!live && SEED){ document.getElementById('input').value = SEED; run(); }
   } else {
-    err.textContent = 'Senha incorreta. Tente de novo.';
-    document.getElementById('loginPass').value = '';
-    document.getElementById('loginPass').focus();
+    document.getElementById('aguardandoOverlay').style.display = 'flex';
   }
 }
-function logout(){ try{ localStorage.removeItem('wk_auth'); }catch{} location.reload(); }
-(function(){
-  let ok = false; try{ ok = localStorage.getItem('wk_auth') === '1'; }catch{}
-  if(ok){ const o = document.getElementById('loginOverlay'); if(o) o.style.display = 'none'; }
-})();
+async function checarAprovacao(){
+  SB_APROVADO = false;
+  try{
+    const { data } = await sb.from('buscador_assinantes').select('ativo')
+      .eq('user_id', SB_USER.id).maybeSingle();
+    SB_APROVADO = !!(data && data.ativo);
+  }catch{}
+  return SB_APROVADO;
+}
+async function logout(){ try{ await sb.auth.signOut(); }catch{} location.reload(); }
+/* ---------- APROVAR CADASTROS (só o admin vê) ---------- */
+async function openAprovacoes(){
+  const body = document.getElementById('apBody');
+  body.innerHTML = '<div class="empty" style="padding:16px">Carregando…</div>';
+  document.getElementById('apOverlay').classList.add('open');
+  const { data, error } = await sb.from('buscador_assinantes')
+    .select('user_id,email,nome,ativo,expira_em,created_at')
+    .eq('ativo', false).order('created_at', { ascending: true });
+  if(error){ body.innerHTML = '<div class="empty" style="padding:16px">Erro ao carregar: ' + escapeHtml(error.message) + '</div>'; return; }
+  if(!data || !data.length){ body.innerHTML = '<div class="empty" style="padding:16px">Nenhum cadastro aguardando aprovação. 🎉</div>'; return; }
+  body.innerHTML = data.map(u => {
+    const d = u.created_at ? new Date(u.created_at).toLocaleDateString('pt-BR') : '';
+    return `<div class="crow" id="ap_${u.user_id}">
+      <div class="cst">${escapeHtml(u.nome || u.email)} <span class="no">${escapeHtml(u.email)} · ${d}</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input id="apv_${u.user_id}" type="date" title="Validade (opcional)" style="flex:1;min-width:140px">
+        <button class="primary" onclick="aprovarCadastro('${u.user_id}')">Aprovar</button>
+      </div>
+    </div>`; }).join('');
+}
+function closeAprovacoes(){ document.getElementById('apOverlay').classList.remove('open'); }
+async function aprovarCadastro(userId){
+  const vEl = document.getElementById('apv_' + userId);
+  const validade = vEl && vEl.value ? new Date(vEl.value + 'T23:59:59').toISOString() : null;
+  const { error } = await sb.from('buscador_assinantes')
+    .update({ ativo: true, expira_em: validade }).eq('user_id', userId);
+  if(error){ alert('Não foi possível aprovar: ' + error.message); return; }
+  const row = document.getElementById('ap_' + userId);
+  if(row) row.remove();
+  flash('Cadastro aprovado!');
+}
 /* ---------- PWA: instalar no celular e no computador ---------- */
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
@@ -1458,32 +1589,32 @@ const SEED=`[01/12, 09:00] LOJA EXEMPLO:
 💻 MACBOOK AIR M4 256GB
 ⚪ Prateado — R$ 6.500,00`;
 async function tryLiveData(firstTime){
+  if(!SB_APROVADO && !SB_IS_ADMIN) return false; // sem aprovação, não mostra preço nenhum
   try{
-    const r=await fetch('dados.json?ts='+Date.now(),{cache:'no-store'});
-    if(!r.ok) return false;
-    const d=await r.json();
+    const { data, error } = await sb.from('buscador_dados').select('data').eq('id', 1).maybeSingle();
+    if(error || !data) return false;
+    const d = data.data; // o objeto dados.json completo, guardado na tabela
     if(!d) return false;
-    const vazio=!d.combinedText || !d.combinedText.trim();
+    const vazio = !d.combinedText || !d.combinedText.trim();
     if(vazio){ // buscador zerado (reset diário) → volta pra tela de espera
-      if(firstTime || d.updatedAt!==LIVE_UPDATED){
-        LIVE_UPDATED=null; GROUPS=[]; CARD_IDX={};
+      if(firstTime || d.updatedAt !== LIVE_UPDATED){
+        LIVE_UPDATED = null; GROUPS = []; CARD_IDX = {};
         document.getElementById('results').classList.add('hide');
         document.getElementById('inputArea').classList.remove('hide');
         updateHdrLive();
       }
       return true;
     }
-    if(!firstTime && d.updatedAt && d.updatedAt===LIVE_UPDATED){ return true; } // sem mudança
-    PRELOAD_CONTACTS={}; for(const k in (d.contacts||{})) PRELOAD_CONTACTS[String(k).toUpperCase()]=d.contacts[k];
-    LIVE_UPDATED=d.updatedAt||new Date().toISOString();
-    document.getElementById('input').value=d.combinedText;
+    if(!firstTime && d.updatedAt && d.updatedAt === LIVE_UPDATED){ return true; } // sem mudança
+    PRELOAD_CONTACTS = {}; for(const k in (d.contacts || {})) PRELOAD_CONTACTS[String(k).toUpperCase()] = d.contacts[k];
+    LIVE_UPDATED = d.updatedAt || new Date().toISOString();
+    document.getElementById('input').value = d.combinedText;
     run(!firstTime);   // em refresh preserva filtro/busca
     return true;
   }catch(e){ return false; }
 }
 window.addEventListener('DOMContentLoaded', async ()=>{
-  const live=await tryLiveData(true);
-  if(!live && SEED){ document.getElementById('input').value=SEED; run(); }
+  await aposLogin(); // se não estiver logado, mostra a tela de login; se logado e aprovado, carrega os preços
   setInterval(()=>tryLiveData(false), 30000);   // segue tentando o bot; a tela de espera vira lista sozinha
 });
 

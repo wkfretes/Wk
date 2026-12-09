@@ -1220,7 +1220,7 @@ function run(keepView){
   }
   const stores=new Set(recs.map(r=>r.store).filter(Boolean));
   document.getElementById('stats').innerHTML=
-    stat(GROUPS.length,VIEW==='oferta'?'ofertas':'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
+    stat(GROUPS.length,'modelos')+stat(recs.length,'ofertas')+stat(stores.size||'—','lojas');
   updateHdrLive();
   if(!keepView){ CAT='Todas'; STOR='Todas'; COL='Todas'; BRANDF='Todas'; RAMF='Todas'; VARF='Todas'; VARIANTF='Todas'; SIZEF='Todas'; WATCHF='Todas'; BRANDMENU_OPEN=false; FILTERMENU=null; }
   else { if(!GROUPS.some(g=>g.cond===CAT)) CAT='Todas';

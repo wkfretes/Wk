@@ -1065,11 +1065,12 @@ function validarRegistros(records){
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)) continue;
     validos.push(r);
   }
-  // Lacrado mais barato que o Seminovo do mesmo produto (mesma loja, modelo,
+  // Lacrado mais barato OU IGUAL ao Seminovo do mesmo produto (mesma loja, modelo,
   // armazenamento, RAM, tela, variante, cor): lacrado de verdade sempre custa
-  // mais que usado. É erro de classificação da lista (ex.: EMILIO SHOP, 11
-  // iPhones lacrados mais baratos que o seminovo igual) — reclassifica pra
-  // Seminovo em vez de mostrar um "lacrado" impossível no site.
+  // mais que usado. Preço igual também é erro de classificação (ex.: EMILIO SHOP,
+  // iPhone 15 256GB Preto Lacrado R$ 2.750 e Seminovo R$ 2.750 — o lacrado é o
+  // mesmo aparelho lido errado) — reclassifica pra Seminovo em vez de mostrar
+  // um "lacrado" impossível no site.
   const menorSemi=new Map();
   for(const r of validos){
     if(r.cond==='Seminovo'){
@@ -1081,7 +1082,7 @@ function validarRegistros(records){
     if(r.cond==='Lacrado'){
       const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
       const ps=menorSemi.get(k);
-      if(ps!=null && r.price<ps) r.cond='Seminovo';
+      if(ps!=null && r.price<=ps) r.cond='Seminovo';
     }
   }
   return validos;

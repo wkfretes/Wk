@@ -136,28 +136,38 @@ try{
 }catch(err){ console.log('  ⚠️ correção MacBook Pro 14" falhou:', err.message); }
 // ------------------------------------------------------
 
-// ---------- CORREÇÃO ÚNICA 2026-12-09: Pro Phone — iPhone 17 Pro As-is lido como Lacrado ----------
-// A Pro Phone tem dois iPhone 17 Pro 256GB Laranja: um As-is (R$ 6.440) e um
-// vitrine (R$ 6.500, já Seminovo). O de R$ 6.440 foi lido como Lacrado porque
-// a palavra original ("as-is"/"vitrine") se perdeu na serialização — o texto
-// guardado no estado só tinha "Lacrado". O Walter confirmou que os dois são
-// seminovo. Reclassifica o de R$ 6.440 pra As-is no estado do servidor.
+// ---------- CORREÇÃO ÚNICA 2026-12-09: Pro Phone — iPhones ASIS lidos como Lacrado ----------
+// A Pro Phone tem uma lista "APPLE VITRINE ASIS" (7 iPhones) e uma "APPLE VITRINE"
+// (6 iPhones). Os da VITRINE foram lidos certo como Seminovo, mas os 7 da ASIS
+// foram lidos como Lacrado porque a palavra "ASIS" na linha do modelo não era
+// propagada pras linhas de cor/preço. O Walter confirmou pelos prints que os 7
+// são As-is (o de R$ 6.440 e o de R$ 6.500 são os dois 17 Pro 256GB Laranja —
+// As-is e vitrine). Reclassifica os 7 pra As-is no estado do servidor.
 // Roda uma só vez (arquivo marcador).
 try{
   const MARCA_PP=path.join(__dirname,'.fix-prophone-asis-20261209');
   if(!fs.existsSync(MARCA_PP)){
+    const PP_ASIS=[
+      'iphone 17 pro max 512GB Azul-intenso Lacrado R$ 7890',
+      'iphone 17 pro max 512GB Prateado Lacrado R$ 7890',
+      'iphone 17 pro max 512GB Laranja-cósmico Lacrado R$ 7890',
+      'iphone 17 pro max 256GB Laranja-cósmico Lacrado R$ 6750',
+      'iphone 17 pro 256GB Azul-intenso Lacrado R$ 6550',
+      'iphone 17 pro 256GB Prateado Lacrado R$ 6700',
+      'iphone 17 pro 256GB Laranja-cósmico Lacrado R$ 6440',
+    ];
     let mudou=false;
     for(const k in estado.lojas){
       const e=estado.lojas[k];
       if(!e || !/pro phone/i.test(e.store||'')) continue;
       const linhas=String(e.text||'').split('\n');
       const novas=linhas.map(ln=>{
-        if(ln==='iphone 17 pro 256GB Laranja-cósmico Lacrado R$ 6440'){ mudou=true; return 'iphone 17 pro 256GB Laranja-cósmico As-is R$ 6440'; }
+        if(PP_ASIS.includes(ln)){ mudou=true; return ln.replace(/\bLacrado\b/,'As-is'); }
         return ln;
       });
       if(mudou) e.text=novas.join('\n');
     }
-    if(mudou){ salvarEstado(); console.log('  🔧 correção Pro Phone: iPhone 17 Pro 256GB Laranja R$ 6440 Lacrado -> As-is'); }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção Pro Phone: 7 iPhones ASIS Lacrado -> As-is'); }
     try{ fs.writeFileSync(MARCA_PP,'ok'); }catch{}
   }
 }catch(err){ console.log('  ⚠️ correção Pro Phone falhou:', err.message); }

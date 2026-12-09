@@ -173,6 +173,34 @@ try{
 }catch(err){ console.log('  ⚠️ correção Pro Phone falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- CORREÇÃO ÚNICA 2026-12-09: HYH — Smart Folio lido como iPad Air ----------
+// A HYH tem um Smart Folio (capa pro iPad Air 13") por R$ 980, mas o título
+// "SMART FOLIO" vinha numa linha sozinha e o parser ignorava o título, lendo
+// a linha de baixo ("iPad Air 13\" Preto R$ 980") como se fosse o tablet.
+// O Walter confirmou que é um Smart Folio, uma capa. O parser já foi corrigido
+// (prefixo de acessório), mas o texto guardado no estado ainda tem a linha
+// errada. Renomeia ela pra "smart folio ipad air 13\"".
+// Roda uma só vez (arquivo marcador).
+try{
+  const MARCA_SF=path.join(__dirname,'.fix-smartfolio-20261209');
+  if(!fs.existsSync(MARCA_SF)){
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !/hyh/i.test(e.store||'')) continue;
+      const linhas=String(e.text||'').split('\n');
+      const novas=linhas.map(ln=>{
+        if(ln==='ipad air 13" Preto Lacrado R$ 980'){ mudou=true; return 'smart folio ipad air 13" Preto Lacrado R$ 980'; }
+        return ln;
+      });
+      if(mudou) e.text=novas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção HYH: "ipad air 13\\" R$ 980" -> "smart folio ipad air 13\\" R$ 980"'); }
+    try{ fs.writeFileSync(MARCA_SF,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção Smart Folio falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

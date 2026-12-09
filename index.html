@@ -740,6 +740,12 @@ function isSectionCond(line){
   const temSpec=/\d+\s*(gb|tb|giga)/.test(l) || /(?:^|\D)(16|32|64|128|256|512|1024)(?:\D|$)/.test(l);
   if(/iphones?\b/.test(l) && /(seminovo|swap|cpo|lacrad|semi novo|vitrin|r[eé]plica|avarias|mensagem)/.test(l) && !temSpec) return lineCond(line);
   if(/^\s*[^a-z0-9]*\s*(?:iphones?|macbooks?|ipads?|apple\s*watch|watch)?\s*(seminovos?|lacrados?|cpo|swap|r[eé]plica|vitrin)\s*[^a-z0-9]*$/.test(l)) return lineCond(line);
+  // Cabeçalho de condição sem a palavra do produto e com palavra antes
+  // (ex.: "CHEGOU SEMI NOVO 🇺🇸", "CHEGUO SEMI NOVO"): linha curta, sem preço
+  // e sem especificação (GB), trazendo a condição. Sem isso, a lista inteira
+  // cai no padrão Lacrado. Não vale pra linha com produto (ex.: "iphone 17
+  // seminovo"), que é modelo, não seção.
+  if(!temSpec && !/iphones?|macbooks?|ipads?|apple\s*watch|\bwatch\b/.test(l) && /(semi\s*novo|seminovo|lacrados?|cpo|swap|vitrin)/.test(l)) return lineCond(line);
   return null;
 }
 function sectionBrandOf(line){ const l=line.toLowerCase(); if(/macbooks?/.test(l)) return 'macbook'; if(/ipads?/.test(l)) return 'ipad'; if(/apple\s*watch|\bwatch\b/.test(l)) return 'watch'; if(/iphones?/.test(l)) return 'iphone'; return 'iphone'; }

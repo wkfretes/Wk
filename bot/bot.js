@@ -35,6 +35,15 @@ const MARGEM_VENDA = (CFG.margem_venda ?? 50);
 const PUBLICAR_LISTAS = CFG.publicar_listas !== false;
 const HORARIOS_LISTAS = CFG.horarios_listas || ['11:00','12:00','15:00'];
 const API = `https://api.github.com/repos/${CFG.github_owner}/${CFG.github_repo}/contents/${encodeURIComponent(GH_PATH).replace(/%2F/g,'/')}`;
+// ---------- SUPABASE (login do site) ----------
+// O bot também grava o dados.json na tabela buscador_dados (id=1) do Supabase,
+// de onde o site passa a ler (só quem está logado e aprovado vê os preços).
+// A chave SECRET (service_role) vem do config.json — nunca vai no código.
+// Sem ela, o bot só avisa e continua publicando no GitHub normalmente.
+const SUPABASE_URL = 'https://gzuenkdwiwyjqgomlsqh.supabase.co';
+const SUPABASE_KEY = (CFG.supabase_service_key && !String(CFG.supabase_service_key).includes('COLE_'))
+  ? String(CFG.supabase_service_key) : '';
+let avisoSupabaseJaDado=false;
 // ----------------------------
 
 // data LOCAL (não UTC) — importante para o reset das 23:00 bater com o horário daqui
@@ -370,10 +379,29 @@ async function pegarSha(){
     else { console.log('aviso ao ler GitHub:', r.status, (await r.text()).slice(0,120)); }
   }catch(e){ console.log('aviso de rede ao ler GitHub:', e.message); }
 }
+async function publicarSupabase(db){
+  if(!SUPABASE_KEY){
+    if(!avisoSupabaseJaDado){ avisoSupabaseJaDado=true;
+      console.log('  ⚠️ Supabase não configurado (supabase_service_key no config.json) — preços só no GitHub por enquanto.'); }
+    return;
+  }
+  try{
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/buscador_dados`,{
+      method:'POST',
+      headers:{ 'apikey':SUPABASE_KEY, 'Authorization':'Bearer '+SUPABASE_KEY,
+        'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=representation' },
+      body:JSON.stringify([{id:1, data:db, updated_at:new Date().toISOString()}]),
+      signal: AbortSignal.timeout(15000),
+    });
+    if(r.ok) console.log(`  ✅ dados publicados no Supabase (${db.lojas} lojas).`);
+    else console.log('  ❌ Supabase recusou:', r.status, (await r.text()).slice(0,160));
+  }catch(e){ console.log('  ❌ erro ao publicar no Supabase:', e.message); }
+}
 async function publicar(){
   if(enviando) return; enviando=true;
   try{
     const db=montarBanco();
+    await publicarSupabase(db); // Supabase (site com login) — independente do GitHub; erro aqui não quebra nada
     const content=Buffer.from(JSON.stringify(db),'utf8').toString('base64');
     if(shaAtual===null) await pegarSha(); // tenta descobrir se já existe
     const body={ message:`atualiza lista ${new Date().toLocaleString('pt-BR')}`, content, branch:BRANCH };

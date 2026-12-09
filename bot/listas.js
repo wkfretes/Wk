@@ -303,7 +303,7 @@ function officialColor(line, modelName){
   }
   // iPhone 18 Pro / Pro Max
   if(/iphone 18 pro/.test(m)){
-    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|vinho|cherry/)) return 'Bordô';
+    if(has(/burgundy|burgandy|bord\u00f4|\bbord[o\u00f4]\b|vinho|cherry|vermelho|\bred\b/)) return 'Bordô';
     if(has(/glacier|glacial|clacier/)) return 'Glacial';
     if(has(/silver|prata|prateado/)) return 'Prateado';
     if(has(/\bpreto\b|\bblack\b/)) return 'Preto';

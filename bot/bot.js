@@ -14,7 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
-import { gerarListas, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao, mesclarListas } from './listas.js';
+import { gerarListas, gerarListasOutros, menoresPrecos, brl, formatarFone, parseLoja, pegarProblemasValidacao, mesclarListas } from './listas.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE = path.join(__dirname, 'estado.json');
@@ -217,6 +217,7 @@ let shaAtual=null, dirty=false, ultimoEnvio=0, enviando=false;
 let sockGlobal=null, grupoDestinoJid=null, avisoGrupoJaDado=false;
 // restaura da última sessão: sem isso, todo reinício republicava as listas idênticas
 let ultLista1=estado.ultimasListas?.lista1||null, ultLista2=estado.ultimasListas?.lista2||null;
+let ultOutros1=estado.ultimasListas?.outros1||null, ultOutros2=estado.ultimasListas?.outros2||null;
 
 // ---------- alertas de mudança de preço ----------
 // Quando chega uma lista nova e o MENOR preço de um modelo+cor muda, o bot avisa no
@@ -327,12 +328,17 @@ async function encontrarGrupoDestino(sock){
   }catch(e){ console.log('  aviso ao procurar o grupo destino:', e.message); }
   return null;
 }
-// Publica as 2 listas no grupo destino, SÓ quando os menores preços mudaram.
+// Publica as listas no grupo destino, SÓ quando os menores preços mudaram.
+// iPhone (Lista 1 + Lista 2) e iPad/MacBook/Apple Watch (interna + cliente) são
+// independentes: cada par só é enviado quando o seu conteúdo mudou.
 async function tentarPublicarListas(){
   if(!PUBLICAR_LISTAS || !sockGlobal) return 'sem-conexao';
   const res=gerarListas(estado.lojas, MARGEM_VENDA);
-  if(!res) return 'sem-lista'; // ainda não há iPhone lacrado nas listas
-  if(res.lista1===ultLista1 && res.lista2===ultLista2) return 'sem-mudanca'; // sem mudança: não spamma o grupo
+  const resOutros=gerarListasOutros(estado.lojas, MARGEM_VENDA);
+  if(!res && !resOutros) return 'sem-lista'; // ainda não há iPhone/iPad/MacBook/Watch lacrado nas listas
+  const mudouIphone = res && (res.lista1!==ultLista1 || res.lista2!==ultLista2);
+  const mudouOutros = resOutros && (resOutros.lista1!==ultOutros1 || resOutros.lista2!==ultOutros2);
+  if(!mudouIphone && !mudouOutros) return 'sem-mudanca'; // sem mudança: não spamma o grupo
   const jid=await encontrarGrupoDestino(sockGlobal);
   if(!jid){
     if(!avisoGrupoJaDado){ avisoGrupoJaDado=true;
@@ -341,15 +347,27 @@ async function tentarPublicarListas(){
   }
   try{
     ocupado=true;
-    console.log(`  📤 enviando as 2 listas para ${jid} ...`);
-    const m1=await sockGlobal.sendMessage(jid, {text: res.lista1});
-    console.log(`  📤 lista 1 enviada, id: ${m1?.key?.id||'?'}`);
-    await new Promise(r=>setTimeout(r, 1500));
-    const m2=await sockGlobal.sendMessage(jid, {text: res.lista2});
-    console.log(`  📤 lista 2 enviada, id: ${m2?.key?.id||'?'}`);
-    ultLista1=res.lista1; ultLista2=res.lista2;
-    estado.ultimasListas={lista1:res.lista1, lista2:res.lista2}; salvarEstado(); // lembra no estado.json
-    console.log(`  📤 2 listas publicadas no grupo "${GRUPO_DESTINO_NOME}" (${res.modelos} modelos).`);
+    if(mudouIphone){
+      console.log(`  📤 enviando as 2 listas de iPhone para ${jid} ...`);
+      const m1=await sockGlobal.sendMessage(jid, {text: res.lista1});
+      console.log(`  📤 lista 1 enviada, id: ${m1?.key?.id||'?'}`);
+      await new Promise(r=>setTimeout(r, 1500));
+      const m2=await sockGlobal.sendMessage(jid, {text: res.lista2});
+      console.log(`  📤 lista 2 enviada, id: ${m2?.key?.id||'?'}`);
+      ultLista1=res.lista1; ultLista2=res.lista2;
+      console.log(`  📤 2 listas de iPhone publicadas no grupo "${GRUPO_DESTINO_NOME}" (${res.modelos} modelos).`);
+    }
+    if(mudouOutros){
+      console.log(`  📤 enviando as 2 listas de iPad/MacBook/Watch para ${jid} ...`);
+      const m3=await sockGlobal.sendMessage(jid, {text: resOutros.lista1});
+      console.log(`  📤 lista outros 1 enviada, id: ${m3?.key?.id||'?'}`);
+      await new Promise(r=>setTimeout(r, 1500));
+      const m4=await sockGlobal.sendMessage(jid, {text: resOutros.lista2});
+      console.log(`  📤 lista outros 2 enviada, id: ${m4?.key?.id||'?'}`);
+      ultOutros1=resOutros.lista1; ultOutros2=resOutros.lista2;
+      console.log(`  📤 2 listas de iPad/MacBook/Watch publicadas no grupo "${GRUPO_DESTINO_NOME}" (${resOutros.modelos} modelos).`);
+    }
+    estado.ultimasListas={lista1:ultLista1, lista2:ultLista2, outros1:ultOutros1, outros2:ultOutros2}; salvarEstado(); // lembra no estado.json
     return 'publicado';
   }catch(e){ console.log('  ❌ erro ao publicar as listas no grupo:', e.message); return 'erro'; }
   finally{ ocupado=false; }

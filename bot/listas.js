@@ -724,6 +724,54 @@ export function menoresPrecos(lojas){
   }
   return out;
 }
+// ---------- MESCLAGEM DE LISTAS (a lista nova NÃO apaga a antiga) ----------
+// Regra do Walter (09/12/2026): quando uma loja posta uma lista nova, os produtos
+// da lista antiga NÃO somem. O preço novo atualiza o produto (mesmo modelo/cor/
+// condição) e os produtos que não aparecem na lista nova continuam no site.
+// Só o preço muda; nada some. Antes o bot trocava o texto inteiro da loja e a
+// lista de drones da Pro Phone apagou os relógios Garmin/Xiaomi dela.
+function chaveRegistro(r){
+  return [r.brand||'', r.name||'', r.storage||'', r.ram||'', r.size||'', r.variant||'', r.cond||'', r.color||''].join('|');
+}
+function serializarRegistro(r){
+  // Uma linha por oferta, num formato que o parseLoja lê de volta igual.
+  // Tudo que define o modelo fica ANTES do preço; cor e condição também.
+  const partes=[];
+  if(r.name) partes.push(r.name);
+  if(r.storage) partes.push(r.storage);
+  if(r.ram) partes.push(r.ram+' RAM');
+  if(r.size) partes.push(r.size);
+  if(r.variant) partes.push(r.variant);
+  if(r.color) partes.push(r.color);
+  if(r.cond) partes.push(r.cond);
+  partes.push('R$ '+r.price);
+  return partes.join(' ');
+}
+export function mesclarListas(textoAntigo, textoNovo, store, contact){
+  const antigos=textoAntigo?parseLoja(textoAntigo, store, contact):[];
+  const novos=textoNovo?parseLoja(textoNovo, store, contact):[];
+  // mesmo produto 2x na mesma lista (a loja repete o item com preços diferentes):
+  // vale o menor preço dele, pra não perder a oferta mais barata.
+  const condensar=(lista)=>{
+    const m=new Map();
+    for(const r of lista){
+      const k=chaveRegistro(r);
+      const v=m.get(k);
+      if(!v) m.set(k, r);
+      else if(r.price<v.price) v.price=r.price;
+    }
+    return m;
+  };
+  const mapa=condensar(antigos);
+  const novosMap=condensar(novos);
+  for(const [k, r] of novosMap){
+    const velho=mapa.get(k);
+    if(velho){ velho.price=r.price; if(r.contact) velho.contact=r.contact; }
+    else mapa.set(k, r);
+  }
+  return [...mapa.values()].map(serializarRegistro).join('\n');
+}
+
 export function gerarListas(lojas, margem=50){
   const grupos=gruposIphone(lojas);
   if(!grupos) return null;

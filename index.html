@@ -557,6 +557,18 @@ function parseSize(text){
   }
   return null;
 }
+// Tela de laptop/tablet (13"+) ou RAM numa linha não é especificação de iPhone:
+// iPhone não tem tela em polegadas nem RAM listada. Se o header atual é iPhone,
+// essa linha é outro produto (MacBook/iPad) — não junta no header nem vira
+// oferta de iPhone com ela (ex.: HYH "14\" 16GB Branco 8900" virava
+// "iphone 15 128GB 14\" Branco R$ 8900", um MacBook Pro 14" lido como iPhone 15).
+function temTelaOuRam(line){
+  const sz=parseSize(line);
+  if(sz){ const n=parseFloat(sz); if(n>=13) return true; }
+  if(/\b\d{1,2}\s*ram\b/i.test(line)) return true;
+  return false;
+}
+function ehIphoneHeader(h){ return h && /iphone/i.test(h.name||''); }
 function findStorage(text){ return parseSpecs(text).storage; }
 function findRam(text){ return parseSpecs(text).ram; }
 const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space gray','spacegray','spacegrey','space black','spaceblack','jet black','jetblack','light gold','lightgold',
@@ -695,7 +707,12 @@ function parseModel(line){
   else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
-    if(m && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
+    // "14\"" no início é tela (MacBook/iPad), não iPhone 14: o "14" é a medida
+    // em polegadas, não o modelo. Não trata como iPhone quando o número é
+    // seguido de marca de polegada (ex.: HYH "14\" 16GB RAM Prata 22100" virava
+    // iPhone 14 porque o clean() apaga o " e sobra "14 ... GB").
+    const comecaComTela=/^\s*\d{1,2}\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?|inch)/i.test(line);
+    if(m && !comecaComTela && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
        /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
   if(brand==null) return null;
   let {storage, ram}=parseSpecs(line);
@@ -1136,9 +1153,11 @@ function parse(text){
       /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
     if(novoProduto && !model){
       // linha de especificação do modelo atual (ex.: "(13 polegadas/16ram)"): não é produto novo,
-      // é a RAM/tela do MacBook/iPad da linha anterior — junta no header em vez de zerar
+      // é a RAM/tela do MacBook/iPad da linha anterior — junta no header em vez de zerar.
+      // MAS se o header é iPhone e a linha tem tela de laptop/tablet (13"+) ou RAM,
+      // não é especificação do iPhone — é outro produto (MacBook/iPad). Não junta.
       const ehSpec=/\(\s*\d{1,2}\s*(?:polegadas?|pol\.?|inch(?:es)?)\s*\/\s*\d{1,2}\s*ram\s*\)/i.test(line) || /\b\d{1,2}\s*ram\b/i.test(line) || /^\(?\s*\d{2}\s*mm\s*\)?$/i.test(line.trim());
-      if(ehSpec && header){
+      if(ehSpec && header && !(ehIphoneHeader(header) && temTelaOuRam(line))){
         const sp2=parseSpecs(line);
         if(sp2.ram && !header.ram) header.ram=sp2.ram;
         if(sp2.storage && !header.storage) header.storage=sp2.storage;
@@ -1163,6 +1182,25 @@ function parse(text){
       flushPending(); header=model; headerCond=cond; headerPrice=prices[0]; headerPriceFromModel=true; pendingColors=[];
     } else if(model && !prices.length){
       flushPending(); header=model; headerCond=lc || (secBrand===model.brand?section:null) || brandDefault(); headerPrice=null; headerPriceFromModel=false; pendingColors=[];
+    } else if(prices.length && header && ehIphoneHeader(header) && temTelaOuRam(line)){
+      // Linha de MacBook/iPad após um iPhone (ex.: HYH "14\" 16GB Branco 8900" sob
+      // "iPhone 15 128GB"): não é continuação do iPhone — é outro produto.
+      // Tela 14"/16" = MacBook Pro (iPad vai até 13", Air é 13"/15"). Recupera a
+      // oferta como MacBook Pro em vez de criar um "iPhone 15 14\"" impossível.
+      // Outras telas (13"/15") são ambíguas (Air/Pro/iPad) — não cria registro.
+      const szMB=parseSize(line);
+      const nMB=szMB?parseFloat(szMB):0;
+      if(nMB===14 || nMB===16){
+        const spMB=parseSpecs(modelSrc);
+        const condMB=lc || brandDefault();
+        const csMB=colsLine.length?colsLine:[null];
+        for(const p of prices) for(const cc of csMB) records.push({brand:'apple',name:'macbook pro',storage:spMB.storage||null,ram:spMB.ram||null,size:szMB,variant:null,price:p,store,cond:condMB,color:cc,raw:line.trim()});
+        // vira o header: as próximas linhas de MacBook Pro 14" (só tela/cor/preço)
+        // continuam nele via soContinuacao, em vez de sumirem sem header.
+        flushPending(); header={brand:'apple',name:'macbook pro',storage:spMB.storage||null,ram:spMB.ram||null,size:szMB,variant:null}; headerCond=condMB; headerPrice=prices[0]; headerPriceFromModel=false; pendingColors=[];
+      } else {
+        flushPending(); header=null; headerCond=null; headerPrice=null; pendingColors=[];
+      }
     } else if(prices.length && header && soContinuacao(modelSrc)){
       const cond=lc || headerCond || brandDefault();
       headerPrice=prices[0]; headerPriceFromModel=false;
@@ -1188,7 +1226,11 @@ function parse(text){
     } else if(!prices.length && lc && header){
       headerCond=lc;
     } else if(!prices.length && !model && !colsLine.length && header){
-      // linha só com especificação (ex.: "6C CPU/5C GPU/8GB/512GB 13\""): junta no header
+      // linha só com especificação (ex.: "6C CPU/5C GPU/8GB/512GB 13\""): junta no header.
+      // MAS se o header é iPhone e a linha tem tela de laptop/tablet (13"+) ou RAM,
+      // não é especificação do iPhone — é outro produto. Não junta (e não zera o
+      // header aqui: a linha sem preço não é oferta, só não contamina o iPhone).
+      if(ehIphoneHeader(header) && temTelaOuRam(line)){ continue; }
       const sp3=parseSpecs(line);
       if(sp3.storage && !header.storage) header.storage=sp3.storage;
       if(sp3.ram && !header.ram) header.ram=sp3.ram;

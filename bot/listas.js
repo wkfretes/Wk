@@ -553,11 +553,12 @@ function validarRegistros(records){
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)){ problemasValidacao.push(`condição errada (Lacrado mas a linha fala usado/CPO) "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     validos.push(r);
   }
-  // Lacrado mais barato que o Seminovo do mesmo produto (mesma loja, modelo,
+  // Lacrado mais barato OU IGUAL ao Seminovo do mesmo produto (mesma loja, modelo,
   // armazenamento, RAM, tela, variante, cor): lacrado de verdade sempre custa
-  // mais que usado. É erro de classificação da lista (ex.: EMILIO SHOP, 11
-  // iPhones lacrados mais baratos que o seminovo igual) — reclassifica pra
-  // Seminovo em vez de mostrar um "lacrado" impossível no site.
+  // mais que usado. Preço igual também é erro de classificação (ex.: EMILIO SHOP,
+  // iPhone 15 256GB Preto Lacrado R$ 2.750 e Seminovo R$ 2.750 — o lacrado é o
+  // mesmo aparelho lido errado) — reclassifica pra Seminovo em vez de mostrar
+  // um "lacrado" impossível no site.
   const menorSemi=new Map();
   for(const r of validos){
     if(r.cond==='Seminovo'){
@@ -569,7 +570,7 @@ function validarRegistros(records){
     if(r.cond==='Lacrado'){
       const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
       const ps=menorSemi.get(k);
-      if(ps!=null && r.price<ps) r.cond='Seminovo';
+      if(ps!=null && r.price<=ps) r.cond='Seminovo';
     }
   }
   return validos;
@@ -797,6 +798,19 @@ export function mesclarListas(textoAntigo, textoNovo, store, contact){
   };
   const mapa=condensar(antigos);
   const novosMap=condensar(novos);
+  // A lista nova é a autoridade sobre a CONDIÇÃO do produto: se ela traz o mesmo
+  // produto (modelo/armazenamento/RAM/tela/variante/cor) com outra condição e o
+  // MESMO preço, o registro antigo era erro de classificação — o mesmo aparelho
+  // lido errado (ex.: EMILIO, lista "CHEGUO SEMI NOVO" lida como Lacrado, R$
+  // 2.750 nos dois). O antigo sai, o novo fica. Preço diferente = item diferente
+  // (a loja tem os dois, ex.: lacrado R$ 3.200 e seminovo R$ 2.750), aí os dois
+  // continuam, como manda a regra de nunca sumir lista.
+  const chaveSemCond=(r)=>[r.brand||'',r.name||'',r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
+  for(const r of novosMap.values()){
+    for(const [k, velho] of mapa){
+      if(velho.cond!==r.cond && chaveSemCond(velho)===chaveSemCond(r) && velho.price===r.price) mapa.delete(k);
+    }
+  }
   for(const [k, r] of novosMap){
     const velho=mapa.get(k);
     if(velho){ velho.price=r.price; if(r.contact) velho.contact=r.contact; }

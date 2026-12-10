@@ -309,19 +309,23 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   **Não duplique a marca no nome:** se o nome já contém "xiaomi" (ex.:
   `xiaomi mi 15 5g`), NÃO coloque "xiaomi" de novo na frente. O mesmo vale
   para Garmin (ex.: `garmin forerunner 165`, não `garmin garmin forerunner 165`).
-- **ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet
-  e produto Apple.** FORA do escopo: perfume, Garmin, robô/aspirador, Oura,
-  fonte/cabo e outros acessórios — descarte, NUNCA invente preço nem transforme
-  em celular. Perfume é o caso mais traiçoeiro: o fornecedor escreve nomes como
-  `"HONOR CIEL ELITE RISALA"`, `"HONOR ROYAL ELITE RISALA"`, `"BADE AL OUD
-  HONOR GLORY"` e `"GALAXY SPORT"` — `"Honor"` e `"Galaxy"` aqui são nomes de
-  perfume, NÃO são celular. O sinal é a falta de armazenamento: celular e
-  tablet sempre têm GB; perfume, Garmin, robô, Oura, fonte e cabo NÃO têm.
-  Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`, `"ROBO
-  XIAOMI S40"`) também estão FORA — não são celular, tablet nem Apple.
-  Apple sem armazenamento vale (iPhone, iPad, MacBook, Apple Watch, AirPods,
-  AirTag, Apple Pencil, Magic Keyboard/Mouse/Trackpad, Smart Folio/Keyboard);
-  tablet sem armazenamento listado vale se o nome indica tablet (`pad`/`tab`).
+- **ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet,
+  produto Apple e relógio (qualquer marca).** FORA do escopo: perfume,
+  robô/aspirador, Oura, fonte/cabo e outros acessórios — descarte, NUNCA
+  invente preço nem transforme em celular. Perfume é o caso mais traiçoeiro:
+  o fornecedor escreve nomes como `"HONOR CIEL ELITE RISALA"`, `"HONOR ROYAL
+  ELITE RISALA"`, `"BADE AL OUD HONOR GLORY"` e `"GALAXY SPORT"` — `"Honor"` e
+  `"Galaxy"` aqui são nomes de perfume, NÃO são celular. O sinal é a falta de
+  armazenamento: celular e tablet sempre têm GB; perfume, robô, Oura, fonte e
+  cabo NÃO têm. Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`,
+  `"ROBO XIAOMI S40"`) também estão FORA — não são celular, tablet, Apple nem
+  relógio. **Relógio FICA (qualquer marca):** Garmin (Forerunner, Fenix, Venu,
+  Vivoactive, Instinct), Apple Watch, Xiaomi Watch, Galaxy Watch — vale a marca
+  `garmin`/`apple watch`, o nome com "watch", ou o tamanho em mm (38–49mm).
+  **Oura Ring NÃO é relógio** — continua FORA. Apple sem armazenamento vale
+  (iPhone, iPad, MacBook, Apple Watch, AirPods, AirTag, Apple Pencil, Magic
+  Keyboard/Mouse/Trackpad, Smart Folio/Keyboard); tablet sem armazenamento
+  listado vale se o nome indica tablet (`pad`/`tab`).
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.
@@ -564,9 +568,10 @@ para não fazer o trabalho do bot:
 - [ ] "MI 15/17" virou Xiaomi Mi (não grudou no produto anterior) e "HONOR" virou
       marca honor (não sumiu nem grudou no anterior)? "COM CAMERA LEICA" saiu
       do nome?
-- [ ] ESCOPO: só celular, tablet e produto Apple entraram? Perfume ("Honor"/
-      "Galaxy" de perfume), Garmin, robô/aspirador, Oura, fonte/cabo ficaram
-      FORA? Nenhum iPhone/iPad/MacBook/Watch/AirPods legítimo sumiu?
+- [ ] ESCOPO: só celular, tablet, produto Apple e relógio entraram? Perfume
+      ("Honor"/"Galaxy" de perfume), robô/aspirador, Oura, fonte/cabo ficaram
+      FORA? Garmin, Apple Watch, Xiaomi Watch e Galaxy Watch continuam?
+      Nenhum iPhone/iPad/MacBook/Watch/AirPods legítimo sumiu?
 - [ ] Mesmo grupo = uma loja só: duas pessoas postando no mesmo grupo não viraram
       duas lojas? O número oficial é o de quem postou (contatos.json só fallback)?
       Loja que já tinha número manteve o número (só muda se o Walter falar)?

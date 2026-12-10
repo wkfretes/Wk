@@ -336,7 +336,11 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   **Oura Ring NÃO é relógio** — continua FORA. Apple sem armazenamento vale
   (iPhone, iPad, MacBook, Apple Watch, AirPods, AirTag, Apple Pencil, Magic
   Keyboard/Mouse/Trackpad, Smart Folio/Keyboard); tablet sem armazenamento
-  listado vale se o nome indica tablet (`pad`/`tab`).
+  listado vale se o nome indica tablet (`pad`/`tab`). **Lista só de relógio
+  é lista válida:** se a lista inteira for relógio (ex.: só Garmin, sem
+  nenhum celular e sem GB), parseie normalmente — relógio não tem GB e nem
+  por isso deixa de ser produto. Nunca descarte uma lista só porque ela não
+  tem celular.
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.

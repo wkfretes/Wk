@@ -732,10 +732,13 @@ function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
   // Aspirador/robô Xiaomi ("ASPIRADOR ROBOT VACUMM X10", "ROBO XIAOMI S40") —
-  // marca própria 'robo' (aba "Robôs Xiaomi"). O modelo (X10, S20 PLUS, H50 PRO,
-  // S40, H40...) é preservado no nome; voltagem (220V/110V/BIVOLT) já sai no cleanName.
-  // Linhas sem "xiaomi" (ex.: "ASPIRADOR VACUMM S20 BIVOLT") também valem: sem isso
-  // o modelo se perde e todos os preços colapsam no primeiro cabeçalho.
+  // FORA DO ESCOPO (regra do Walter, 10/12/2026): o registro vira marca 'robo'
+  // só pra absorver essas linhas e não poluir o produto anterior; o filtro de
+  // escopo em validarRegistros descarta o registro depois. O modelo (X10, S20
+  // PLUS, H50 PRO, S40, H40...) é preservado no nome; voltagem (220V/110V/
+  // BIVOLT) já sai no cleanName. Linhas sem "xiaomi" (ex.: "ASPIRADOR VACUMM
+  // S20 BIVOLT") também valem: sem isso o modelo se perde e todos os preços
+  // colapsam no primeiro cabeçalho.
   const mRobo=low.match(/\b(aspirador|robo)\b/);
   if(mRobo){
     const mMod=low.match(/\b([sxh]\d+)\s*(plus|pro|max)?\b/);

@@ -302,6 +302,10 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   Xiaomi quando a linha NÃO contém `"series"`, `"ultra"`, `"se"` ou `"apple"`. Se o
   nome não tiver "xiaomi", acrescente o prefixo `xiaomi`. Xiaomi Watch usa o piso
   de acessório (R$ 20).
+  **"MI 15", "MI 15T PRO", "MI 17", "MI 17T" são Xiaomi Mi** (a linha "MI" +
+  número é Xiaomi, não é outro produto). `"COM CAMERA LEICA"` é descrição de
+  recurso, não do modelo — tire do nome (ex.: `MI 15 5G 12/512 COM CAMERA
+  LEICA` → nome `mi 15 5g`).
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.
@@ -309,6 +313,9 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   ou `"apple watch se 3"`. Nunca use marca `"apple"` para relógio.
 - **Motorola:** tanto faz se o fornecedor escreve `"Motorola G06"` ou só `"Moto G06"` —
   a marca é sempre `"motorola"`. Nunca use marca `"moto"`.
+- **Honor:** `"HONOR PLAY 20A"`, `"HONOR X7"` etc. são da marca Honor (não é
+  Huawei nem Motorola). Se o nome não tiver "honor", acrescente o prefixo
+  `honor`.
 - Outras marcas que aparecem (Samsung, Oukitel etc.): leia o nome como está, sem
   forçar para Apple. Um "iphone" sem modelo com preço baixo pode ser outra marca
   (ex.: Oukitel) — descarte e registre em `problemas`.
@@ -527,3 +534,6 @@ para não fazer o trabalho do bot:
       "motorola" (nunca "moto")?
 - [ ] "sulver" virou Prateado, "garantia 1 ano" saiu do nome e as palavras com
       acento (geração, indonésia, índigo) ficaram inteiras?
+- [ ] "MI 15/17" virou Xiaomi Mi (não grudou no produto anterior) e "HONOR" virou
+      marca honor (não sumiu nem grudou no anterior)? "COM CAMERA LEICA" saiu
+      do nome?

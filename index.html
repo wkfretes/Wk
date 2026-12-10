@@ -584,7 +584,7 @@ const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space g
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','sulver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','citrico','citríco','clacier','cosmic','cósmico','cosmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','wihte','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','citrico','citríco','clacier','cosmic','cósmico','cosmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial','meia noite','bord','estelar','stealth'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
@@ -630,6 +630,8 @@ function cleanName(text){
   n=n.replace(/\bgarantia\s+\d+\s*anos?\b/g,' ');
   // "com camera leica" — descrição de recurso (câmera Leica), não do modelo.
   n=n.replace(/\bcom\s+camera\s+leica\b/g,' ').replace(/\bcamera\s+leica\b/g,' ');
+  // Voltagem ("220V", "110V", "BIVOLT") — especificação elétrica, não do modelo.
+  n=n.replace(/\b\d{2,3}\s*v\b/g,' ').replace(/\bbivolt\b/g,' ');
   // Duração ("1 hora", "2 horas") — especificação, não nome (ex.: "Fonte 20W (1 Hora)").
   n=n.replace(/\b\d+\s*horas?\b/g,' ');
   // Ordinal da geração ("3ª geração" → "3a geracao" depois da transliteração).
@@ -729,6 +731,21 @@ function parseWatch(line){
 function parseModel(line){
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   const w=parseWatch(line); if(w) return w;                               // Apple Watch (prioridade)
+  // Aspirador/robô Xiaomi ("ASPIRADOR ROBOT VACUMM X10", "ROBO XIAOMI S40") —
+  // marca própria 'robo' (aba "Robôs Xiaomi"). O modelo (X10, S20 PLUS, H50 PRO,
+  // S40, H40...) é preservado no nome; voltagem (220V/110V/BIVOLT) já sai no cleanName.
+  // Linhas sem "xiaomi" (ex.: "ASPIRADOR VACUMM S20 BIVOLT") também valem: sem isso
+  // o modelo se perde e todos os preços colapsam no primeiro cabeçalho.
+  const mRobo=low.match(/\b(aspirador|robo)\b/);
+  if(mRobo){
+    const mMod=low.match(/\b([sxh]\d+)\s*(plus|pro|max)?\b/);
+    if(mMod){
+      const tipo=mRobo[1]==='robo'?'robo':'aspirador';
+      const modelo=mMod[1]+(mMod[2]?' '+mMod[2]:'');
+      return {brand:'robo',name:tipo+' '+modelo,storage:null,ram:null,size:null,variant:null};
+    }
+    return null; // título da seção ("ASPIRADORA XIAOMI", sem modelo) não é produto
+  }
   if(/apple\s?watch|\bwatch\b/.test(low) && !/\bwatch\s+[456]\b/.test(low) && !WATCH_SIZE.test(low) && !/\b(38|40|41|42|43|44|45|46|49)\b/.test(low) && !/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low) && !/\bcabo\b|\bcarregador\b|pulseira|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(low)) return null; // relógio sem série/tamanho (acessório passa: "cabo watch"; Xiaomi Watch 4/5/6 passa) — tamanho vale em "mm" ("46mm") e série vale sem tamanho ("watch ultra 4")
   if(/mac\s?book/.test(low)) brand='macbook';                             // MacBook (aceita "mac book")
   else if(/mac\s*neo/.test(low)) brand='macbook';                               // Mac Neo (fornecedor) = MacBook
@@ -846,7 +863,7 @@ const COLOR_MAP=[
   [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
   [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordô'],[/glacial|glacier/,'Glacial'],
   [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
-  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/sulver|silver|prata|prateado/,'Prata'],
+  [/branco|white|wihte|starl?ight|star\s*white|\bstar\b/,'Branco'],[/sulver|silver|prata|prateado/,'Prata'],
   [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
   [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
   [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze'],
@@ -1344,9 +1361,9 @@ const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPod
   galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin',
   kingkong:'KingKong','king kong':'KingKong',cubot:'Cubot',doogee:'Doogee',oukitel:'Oukitel',
   ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone',
-  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac','mac studio':'Mac Studio','mac mini':'Mac Mini',pencil:'Apple Pencil',teclado:'Teclado',trackpad:'Trackpad',mouse:'Mouse',airtag:'AirTag',fonte:'Fonte',cabo:'Cabo',oura:'Oura'};
+  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac','mac studio':'Mac Studio','mac mini':'Mac Mini',pencil:'Apple Pencil',teclado:'Teclado',trackpad:'Trackpad',mouse:'Mouse',airtag:'AirTag',fonte:'Fonte',cabo:'Cabo',oura:'Oura',robo:'Robôs Xiaomi'};
 const BRAND_ORDER=['iphone','ipad','apple watch','macbook','imac','mac studio','mac mini','airpods','pencil','teclado','trackpad','mouse','samsung','galaxy','motorola','moto',
-  'redmi','poco','realme','xiaomi','hotwav','garmin','kingkong','cubot','airtag','fonte','cabo','oura'];
+  'redmi','poco','realme','xiaomi','robo','hotwav','garmin','kingkong','cubot','airtag','fonte','cabo','oura'];
 function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
   .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
   .replace(/Ipad/,'iPad').replace(/Macbook/,'MacBook').replace(/Airpods/,'AirPods')

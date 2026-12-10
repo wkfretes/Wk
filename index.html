@@ -1139,9 +1139,20 @@ function soContinuacao(line){
 // Preço absurdo, nome com lixo de condição, ou Lacrado numa linha que fala CPO/vitrine/swap/seminovo.
 function validarRegistros(records){
   const validos=[];
+  // ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet
+  // e produto Apple. Fora do escopo: perfume, Garmin, robô/aspirador, Oura,
+  // fonte/cabo e outros acessórios — descarte, não invente preço.
+  const APPLE_BRANDS=['apple','iphone','ipad','macbook','airpods','apple watch','airtag','pencil','teclado','trackpad','mouse','imac','mac studio','mac mini','apple pencil'];
   for(const r of records){
     const nome=String(r.name||'').toLowerCase();
     const raw=String(r.raw||'').toLowerCase();
+    // Mantém se: (a) produto Apple; (b) tem armazenamento (celular/tablet
+    // sempre têm); ou (c) o nome indica tablet (pad/tab) sem armazenamento
+    // listado (ex.: "redmi pad pro"). Perfume ("Honor"/"Galaxy" de perfume)
+    // NÃO é celular — sem armazenamento e sem ser Apple, cai aqui.
+    const ehApple=APPLE_BRANDS.includes(r.brand) || /iphone|ipad|macbook|apple watch|airpods|airtag|apple pencil|\bpencil\b|magic keyboard|magic mouse|magic trackpad|smart folio|smart keyboard|\bimac\b|mac studio|mac mini/.test(nome);
+    const ehTablet=/\bpad\b|\btab\b|\btablet\b/.test(nome);
+    if(!ehApple && !r.storage && !ehTablet) continue;
     // Correção de typo do fornecedor (autorizada pelo Walter 08/12): Vivoactive 5 Branco
     // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.
     if(/vivo ?active|vivoctive/.test(nome) && /\b5\b/.test(nome) && r.color==='Branco' && r.price===100) r.price=1100;
@@ -1361,9 +1372,9 @@ const BRAND_LABEL={iphone:'iPhone',ipad:'iPad',macbook:'MacBook',airpods:'AirPod
   galaxy:'Samsung',samsung:'Samsung',motorola:'Motorola',moto:'Motorola',garmin:'Garmin',
   kingkong:'KingKong','king kong':'KingKong',cubot:'Cubot',doogee:'Doogee',oukitel:'Oukitel',
   ulefone:'Ulefone',blackview:'Blackview',oscal:'Oscal',fossibot:'Fossibot','nothing phone':'Nothing Phone',nothing:'Nothing Phone',
-  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac','mac studio':'Mac Studio','mac mini':'Mac Mini',pencil:'Apple Pencil',teclado:'Teclado',trackpad:'Trackpad',mouse:'Mouse',airtag:'AirTag',fonte:'Fonte',cabo:'Cabo',oura:'Oura',robo:'Robôs Xiaomi'};
+  'apple watch':'Apple Watch',ipad:'iPad',imac:'iMac','mac studio':'Mac Studio','mac mini':'Mac Mini',pencil:'Apple Pencil',teclado:'Teclado',trackpad:'Trackpad',mouse:'Mouse',airtag:'AirTag',fonte:'Fonte',cabo:'Cabo',oura:'Oura'};
 const BRAND_ORDER=['iphone','ipad','apple watch','macbook','imac','mac studio','mac mini','airpods','pencil','teclado','trackpad','mouse','samsung','galaxy','motorola','moto',
-  'redmi','poco','realme','xiaomi','robo','hotwav','garmin','kingkong','cubot','airtag','fonte','cabo','oura'];
+  'redmi','poco','realme','xiaomi','hotwav','garmin','kingkong','cubot','airtag','fonte','cabo','oura'];
 function titleCase(s){ return s.replace(/\b([a-z])/g,(_,c)=>c.toUpperCase())
   .replace(/\bGb\b/gi,'GB').replace(/\bTb\b/gi,'TB').replace(/Iphone/,'iPhone')
   .replace(/Ipad/,'iPad').replace(/Macbook/,'MacBook').replace(/Airpods/,'AirPods')

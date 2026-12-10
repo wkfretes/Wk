@@ -437,6 +437,25 @@ try{
 // ------------------------------------------------------
 
 
+// ---------- H3 CONTATO (numero oficial confirmado pelo Walter em 10/12/2026) ----------
+// O bot derivou o telefone da H3 com um 0 extra (5959942947010); o numero certo
+// do Paraguai (595) e 595994294701 (12 digitos). Corrige o contato ja gravado
+// no estado e garante que a proxima resolucao use o numero certo.
+try{
+  const MARCA_H3=path.join(__dirname,'.fix-h3-contato-20261210');
+  if(!fs.existsSync(MARCA_H3)){
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(e && (String(e.store||'').toUpperCase().includes('H3') || String(e.contact||'').replace(/\D/g,'')==='5959942947010')){
+        e.contact='595994294701';
+        console.log('🔧 H3 contato corrigido para 595994294701');
+      }
+    }
+    salvarEstado();
+    fs.writeFileSync(MARCA_H3,'ok');
+  }
+}catch(e){ console.log('migração H3 contato falhou:', e.message); }
+
 // ---------- MCSP MANUAL (lista de 10/12/2026 ~09:35, adicionada à mão) ----------
 // A mcsp postou e o bot não capturou (mensagem não chegou ao bot — ver log).
 // Lista adicionada manualmente ao Supabase/GitHub; esta migração garante que o
@@ -633,6 +652,10 @@ function ehFoneValido(d){ d=soDigitos(d); return d.length>=8 && d.length<=13; }
 function normalizarFone(d){
   d=soDigitos(d);
   if(d.length===12 && d.startsWith('961') && d.endsWith('0')) d=d.slice(0,11);
+  // Paraguai (595): celular tem 9 digitos apos o DDI = 12 no total. O bot
+  // derivou 13 digitos com 0 extra no fim (5959942947010) — tira o 0.
+  // (H3 Store, numero oficial 595994294701, confirmado pelo Walter 10/12/2026.)
+  if(d.length===13 && d.startsWith('595') && d.endsWith('0')) d=d.slice(0,12);
   return d;
 }
 

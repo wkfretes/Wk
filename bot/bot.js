@@ -638,6 +638,36 @@ try{
 }catch(err){ console.log('  ⚠️ migração Ali/JNB falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- MCSP IPHONE 17 256GB (3 preços das ~11:59 de 10/12/2026, adicionados à mão) ----------
+// A mcsp mandou "17 256" com 3 cores/preços e o bot não capturou: o formato não
+// traz a palavra "iPhone", então o pareceLista descarta em silêncio (mesmo
+// problema da foto das 09:44; o Walter decidiu esperar o diagnóstico antes de
+// mudar o filtro). Os 3 preços foram adicionados manualmente ao Supabase/GitHub;
+// esta migração garante que o bot não os apague na próxima publicação.
+try{
+  const MARCA_M17=path.join(__dirname,'.fix-mcsp-17-256-20261210');
+  if(!fs.existsSync(MARCA_M17)){
+    const NOVAS=[
+    "iphone 17 256GB Branco Lacrado R$ 5400",
+    "iphone 17 256GB Lavanda Lacrado R$ 5350",
+    "iphone 17 256GB Preto Lacrado R$ 5350"
+    ];
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(e && /mcsp/i.test(e.store||'')){
+        const faltam=NOVAS.filter(l=>!e.text.includes(l));
+        if(faltam.length){
+          e.text=e.text.replace(/\n+$/,'')+'\n'+faltam.join('\n');
+          console.log('  🔧 MCSP iPhone 17 256GB adicionado ('+faltam.length+' ofertas, lista das ~11:59)');
+        }
+      }
+    }
+    salvarEstado();
+    try{ fs.writeFileSync(MARCA_M17,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração MCSP 17 256GB falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

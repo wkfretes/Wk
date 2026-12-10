@@ -437,6 +437,30 @@ try{
 // ------------------------------------------------------
 
 
+// ---------- H3 AIRPODS PRO 3 (condicao corrigida a pedido do Walter em 10/12/2026) ----------
+// Os 2 AirPods Pro 3 da H3 (R$ 1350) entraram como Seminovo, mas sao novos
+// (lacrado). O parser classificou como Seminovo sozinho — a IA nao mexeu na
+// condicao e as linhas isoladas leem Lacrado, entao a causa esta no contexto
+// da lista crua. Corrige o dado gravado para Lacrado; o texto serializado
+// passa a dizer Lacrado, entao a releitura nao volta para Seminovo.
+try{
+  const MARCA_AP3=path.join(__dirname,'.fix-h3-airpods3-20261210');
+  if(!fs.existsSync(MARCA_AP3)){
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(!e || !e.text) continue;
+      const antes=e.text;
+      e.text=e.text.split('\n').map(l=>{
+        if(/airpods pro 3/i.test(l) && /Seminovo/i.test(l)) return l.replace(/Seminovo/i,'Lacrado');
+        return l;
+      }).join('\n');
+      if(e.text!==antes) console.log('🔧 H3 AirPods Pro 3 corrigido para Lacrado');
+    }
+    salvarEstado();
+    fs.writeFileSync(MARCA_AP3,'ok');
+  }
+}catch(e){ console.log('migração H3 AirPods Pro 3 falhou:', e.message); }
+
 // ---------- H3 CONTATO (numero oficial confirmado pelo Walter em 10/12/2026) ----------
 // O bot derivou o telefone da H3 com um 0 extra (5959942947010); o numero certo
 // do Paraguai (595) e 595994294701 (12 digitos). Corrige o contato ja gravado

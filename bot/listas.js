@@ -148,7 +148,9 @@ function parseVariant(text){
 }
 function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 function cleanName(text){
-  let t=String(text).replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
+  let t=String(text).replace(/\b\d{2,3}\s*\+?\s*🔋/g,' ');   // "85+🔋" (JNB): bateria antes do emoji
+  t=t.replace(/\bpor\s+max\b/gi,'pro max');   // "12 por max" (JNB): erro de digitação de "pro max"
+  t=t.replace(/🔋\s*%?\s*\d{2,3}\s*%?/g,' ');
   t=t.replace(/🔋/g,' ');
   t=t.replace(/\b\d{2,3}\s*%/g,' ');
   t=t.replace(/%\s*\d{2,3}\b/g,' ');

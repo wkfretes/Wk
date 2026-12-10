@@ -126,7 +126,7 @@ const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space g
   'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','sulver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','citrico','citríco','clacier','cosmic','cósmico','cosmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','wihte','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','citrico','citríco','clacier','cosmic','cósmico','cosmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
   'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial','meia noite','bord','estelar','stealth'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
@@ -174,6 +174,8 @@ function cleanName(text){
   n=n.replace(/\bgarantia\s+\d+\s*anos?\b/g,' ');
   // "com camera leica" — descrição de recurso (câmera Leica), não do modelo.
   n=n.replace(/\bcom\s+camera\s+leica\b/g,' ').replace(/\bcamera\s+leica\b/g,' ');
+  // Voltagem ("220V", "110V", "BIVOLT") — especificação elétrica, não do modelo.
+  n=n.replace(/\b\d{2,3}\s*v\b/g,' ').replace(/\bbivolt\b/g,' ');
   // Ordinal da geração ("3ª geração" → "3a geracao" depois da transliteração).
   // O "N" só some quando já está no nome ("airpods 3 3a geracao" → "airpods 3");
   // quando ele É o modelo ("ipad 11a geracao" → "ipad 11"), o número fica.
@@ -275,6 +277,21 @@ function parseModel(line){
   const w=parseWatch(line);
   if(w) return w;
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
+  // Aspirador/robô Xiaomi ("ASPIRADOR ROBOT VACUMM X10", "ROBO XIAOMI S40") —
+  // marca própria 'robo' (aba "Robôs Xiaomi"). O modelo (X10, S20 PLUS, H50 PRO,
+  // S40, H40...) é preservado no nome; voltagem (220V/110V/BIVOLT) já sai no cleanName.
+  // Linhas sem "xiaomi" (ex.: "ASPIRADOR VACUMM S20 BIVOLT") também valem: sem isso
+  // o modelo se perde e todos os preços colapsam no primeiro cabeçalho.
+  const mRobo=low.match(/\b(aspirador|robo)\b/);
+  if(mRobo){
+    const mMod=low.match(/\b([sxh]\d+)\s*(plus|pro|max)?\b/);
+    if(mMod){
+      const tipo=mRobo[1]==='robo'?'robo':'aspirador';
+      const modelo=mMod[1]+(mMod[2]?' '+mMod[2]:'');
+      return {brand:'robo',name:tipo+' '+modelo,storage:null,ram:null,size:null,variant:null};
+    }
+    return null; // título da seção ("ASPIRADORA XIAOMI", sem modelo) não é produto
+  }
   if(/mac\s?book/.test(low)) brand='macbook';
   else if(/mac\s*neo/.test(low)) brand='macbook';
   else if(/mac\s*studio/.test(low)) brand='mac studio';
@@ -365,7 +382,7 @@ const COLOR_MAP=[
   [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
   [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordô'],[/glacial|glacier/,'Glacial'],
   [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
-  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/sulver|silver|prata|prateado/,'Prata'],
+  [/branco|white|wihte|starl?ight|star\s*white|\bstar\b/,'Branco'],[/sulver|silver|prata|prateado/,'Prata'],
   [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
   [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
   [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze'],

@@ -374,7 +374,9 @@ aplicarApelidos(); salvarEstado();
 // ------------------------------------------------------
 
 function pareceLista(t){
-  const precos=(t.match(/R\$|💰|💸|💲|\d{3,}\s*\$|\$\s*\d{3,}/g)||[]).length;
+  // Preço pode vir sem "R$" (ex.: JNB escreve "🖤1350" — cor + número pelado).
+  // Conta também número solto de 4–5 dígitos como marcador de preço.
+  const precos=(t.match(/R\$|💰|💸|💲|\d{3,}\s*\$|\$\s*\d{3,}|(?<![\d.,\/])\d{4,5}(?![\d.,])/g)||[]).length;
   if(precos<2) return false;   // formato HM usa 1 preço por modelo (cores herdam) — poucos marcadores
   // ignora promo/afiliado (links de marketplace, cupom, anúncio)
   if(/meli\.la|mercado\s*livre|mercadolivre|amzn\.|amazon\.|shopee|magalu|magazine\s*você|\bcupom\b|an[uú]ncio|use o cupom|frete gr[aá]tis|link na bio|afiliad/i.test(t)) return false;

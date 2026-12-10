@@ -440,9 +440,9 @@ try{
 // ---------- MCSP MANUAL (lista de 10/12/2026 ~09:35, adicionada à mão) ----------
 // A mcsp postou e o bot não capturou (mensagem não chegou ao bot — ver log).
 // Lista adicionada manualmente ao Supabase/GitHub; esta migração garante que o
-// bot não a apague na próxima publicação. A mcsp NÃO está em contatos.json
-// (sem telefone oficial); quando ela repostar, o bot cria a entrada real e a
-// manual pode duplicar — remover então. Chave 'MCSP' é provisória.
+// bot não a apague na próxima publicação. Número oficial 96170233277 (Líbano,
+// confirmado pelo Walter em 10/12/2026) — a chave é o telefone, então quando a
+// mcsp repostar desse número o bot mescla na mesma entrada, sem duplicar.
 try{
   const MARCA_MCSP=path.join(__dirname,'.fix-mcsp-manual-20261210');
   if(!fs.existsSync(MARCA_MCSP)){
@@ -556,7 +556,7 @@ try{
     ].join('\n');
     const jaTem=Object.values(estado.lojas||{}).some(e=>/mcsp/i.test(e.store||''));
     if(!jaTem){
-      estado.lojas['MCSP']={ store:'MCSP', contact:'', text:MCSP_TEXTO, at:Date.now(), grupo:'' };
+      estado.lojas['96170233277']={ store:'MCSP', contact:'96170233277', text:MCSP_TEXTO, at:Date.now(), grupo:'' };
       salvarEstado();
       console.log('  🔧 MCSP manual adicionada (106 registros, lista de 10/12)');
     }

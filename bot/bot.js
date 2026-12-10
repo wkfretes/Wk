@@ -218,6 +218,73 @@ try{
 }catch(err){ console.log('  ⚠️ correção Smart Folio falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- CORREÇÃO ÚNICA 2026-12-09: PRO PHONE — G17, Redmi 17 fantasma, MI e Xiaomi duplicado ----------
+// O parser antigo não reconhecia "MI 15T PRO"/"MI 15"/"MI 17" nem "HONOR": os preços
+// do MI 15T PRO (GRAY 4750, GOLD 5050) grudaram no Redmi 17 6GB como Grafite/Dourado,
+// e os MI sumiram do site. O G17 ficou com 7 cores a mais (de cabeçalhos não
+// reconhecidos depois dele) e o Roxo com R$ 875 em vez de 890. O nome "Xiaomi Robo
+// Xiaomi H50 Pro" e "Xiaomi Aspiradora Xiaomi" saíram com "xiaomi" duas vezes
+// (o prefixo era adicionado mesmo quando o nome já tinha "xiaomi").
+// O parser já foi corrigido (MI/HONOR reconhecidos, "com camera leica" fora do
+// nome, prefixo só quando o nome não contém a marca), mas o texto guardado no
+// estado ainda tem as linhas erradas. Corrige o texto da Pro Phone.
+// Roda uma só vez (arquivo marcador).
+try{
+  const MARCA_MI=path.join(__dirname,'.fix-prophone-mi-g17-20261209');
+  if(!fs.existsSync(MARCA_MI)){
+    const REMOVER=[
+      'motorola g17 4g 256GB 4GB RAM Azul Lacrado R$ 875',
+      'motorola g17 4g 256GB 4GB RAM Preto Lacrado R$ 875',
+      'motorola g17 4g 256GB 4GB RAM Grafite Lacrado R$ 1060',
+      'motorola g17 4g 256GB 4GB RAM Branco Lacrado R$ 1220',
+      'motorola g17 4g 256GB 4GB RAM Verde Lacrado R$ 1220',
+      'motorola g17 4g 256GB 4GB RAM Titânio Lacrado R$ 2470',
+      'motorola g17 4g 256GB 4GB RAM Laranja Lacrado R$ 2470',
+      'redmi 17 256GB 6GB RAM Grafite Lacrado R$ 4750',
+      'redmi 17 256GB 6GB RAM Dourado Lacrado R$ 5050',
+    ];
+    const RENOMEAR={
+      'xiaomi aspiradora xiaomi Lacrado R$ 2030':'xiaomi aspiradora Lacrado R$ 2030',
+      'xiaomi aspiradora xiaomi Branco Lacrado R$ 2000':'xiaomi aspiradora Branco Lacrado R$ 2000',
+      'xiaomi aspiradora xiaomi Preto Lacrado R$ 2880':'xiaomi aspiradora Preto Lacrado R$ 2880',
+      'xiaomi robo xiaomi h50 pro Lacrado R$ 285':'xiaomi robo h50 pro Lacrado R$ 285',
+      'xiaomi robo xiaomi h50 pro Preto Lacrado R$ 590':'xiaomi robo h50 pro Preto Lacrado R$ 590',
+      'xiaomi robo xiaomi h50 pro Branco Lacrado R$ 590':'xiaomi robo h50 pro Branco Lacrado R$ 590',
+    };
+    const MI=[
+      'xiaomi mi 15t pro 256GB 12GB RAM Grafite Lacrado R$ 4750',
+      'xiaomi mi 15t pro 512GB 12GB RAM Dourado Lacrado R$ 5050',
+      'xiaomi mi 15 5g 512GB 12GB RAM Verde Lacrado R$ 5150',
+      'xiaomi mi 17t 5g 512GB 12GB RAM Roxo Lacrado R$ 4250',
+      'xiaomi mi 17 5g 512GB 12GB RAM Azul Lacrado R$ 5850',
+    ];
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !/pro phone/i.test(e.store||'')) continue;
+      let linhas=String(e.text||'').split('\n');
+      const antes=linhas.length;
+      linhas=linhas.filter(ln=>!REMOVER.includes(ln));
+      linhas=linhas.map(ln=>{
+        if(ln==='motorola g17 4g 256GB 4GB RAM Roxo Lacrado R$ 875'){ mudou=true; return 'motorola g17 4g 256GB 4GB RAM Roxo Lacrado R$ 890'; }
+        if(RENOMEAR[ln]){ mudou=true; return RENOMEAR[ln]; }
+        return ln;
+      });
+      if(linhas.length!==antes) mudou=true;
+      const temMI=linhas.some(ln=>ln.startsWith('xiaomi mi 15t pro'));
+      if(!temMI){
+        const idx=linhas.findIndex(ln=>ln==='redmi 17 256GB 6GB RAM Roxo Lacrado R$ 1430');
+        if(idx>=0) linhas.splice(idx+1,0,...MI); else linhas.push(...MI);
+        mudou=true;
+      }
+      if(mudou) e.text=linhas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção Pro Phone: G17/MI/Xiaomi (9 removidos, Roxo 890, 5 MI, 6 renomeados)'); }
+    try{ fs.writeFileSync(MARCA_MI,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção Pro Phone MI/G17 falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

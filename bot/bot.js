@@ -285,6 +285,66 @@ try{
 }catch(err){ console.log('  ⚠️ correção Pro Phone MI/G17 falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- CORREÇÃO ÚNICA 2026-12-09: PRO PHONE — aspirador/robô Xiaomi ----------
+// O parser antigo não reconhecia "WIHTE" (erro de WHITE) como cor, não reconhecia
+// aspirador/robô sem a palavra "xiaomi" e rejeitava nomes com 6+ palavras: todos os
+// preços colapsavam num "aspiradora" genérico e os robôs (S40, H40, H50...) sumiam.
+// O texto guardado tinha só "xiaomi aspiradora" (2030/2000/2880) e "xiaomi robo h50 pro"
+// (285/590/590 — preços que não existem na lista). O parser já foi corrigido
+// (marca própria 'robo', modelo preservado, WIHTE=Branco, voltagem fora do nome),
+// mas o texto guardado no estado ainda tem as linhas erradas. Substitui pelas 15
+// certas (10 aspiradores + 5 robôs, marca 'robo', aba "Robôs Xiaomi").
+// Roda uma só vez (arquivo marcador).
+try{
+  const MARCA_RB=path.join(__dirname,'.fix-prophone-robo-20261209');
+  if(!fs.existsSync(MARCA_RB)){
+    const REMOVER_RB=[
+      'xiaomi aspiradora Lacrado R$ 2030',
+      'xiaomi aspiradora Branco Lacrado R$ 2000',
+      'xiaomi aspiradora Preto Lacrado R$ 2880',
+      'xiaomi robo h50 pro Lacrado R$ 285',
+      'xiaomi robo h50 pro Preto Lacrado R$ 590',
+      'xiaomi robo h50 pro Branco Lacrado R$ 590',
+    ];
+    const NOVOS_RB=[
+      'aspirador x10 Branco Lacrado R$ 2030',
+      'aspirador s20 Preto Lacrado R$ 2000',
+      'aspirador s20 Branco Lacrado R$ 2000',
+      'aspirador s20 plus Preto Lacrado R$ 2880',
+      'aspirador s20 plus Branco Lacrado R$ 2880',
+      'aspirador x20 plus Branco Lacrado R$ 3900',
+      'aspirador x20 plus Branco Lacrado R$ 4150',
+      'aspirador h50 pro Branco Lacrado R$ 3700',
+      'aspirador x20 max Preto Lacrado R$ 5300',
+      'aspirador x20 max Branco Lacrado R$ 5300',
+      'robo s40 Branco Lacrado R$ 1350',
+      'robo s40 pro Branco Lacrado R$ 1950',
+      'robo h40 Branco Lacrado R$ 1750',
+      'robo h50 Branco Lacrado R$ 2450',
+      'robo h50 pro Branco Lacrado R$ 3450',
+    ];
+    let mudou=false;
+    for(const k in estado.lojas){
+      const e=estado.lojas[k];
+      if(!e || !/pro phone/i.test(e.store||'')) continue;
+      let linhas=String(e.text||'').split('\n');
+      const antes=linhas.length;
+      linhas=linhas.filter(ln=>!REMOVER_RB.includes(ln));
+      if(linhas.length!==antes) mudou=true;
+      const temRB=linhas.some(ln=>ln.startsWith('aspirador x10 Branco'));
+      if(!temRB){
+        const idx=linhas.findIndex(ln=>ln==='redmi smart pen Lacrado R$ 540');
+        if(idx>=0) linhas.splice(idx+1,0,...NOVOS_RB); else linhas.push(...NOVOS_RB);
+        mudou=true;
+      }
+      if(mudou) e.text=linhas.join('\n');
+    }
+    if(mudou){ salvarEstado(); console.log('  🔧 correção Pro Phone: aspirador/robô Xiaomi (6 removidos, 15 adicionados, marca robo)'); }
+    try{ fs.writeFileSync(MARCA_RB,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ correção Pro Phone robo falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

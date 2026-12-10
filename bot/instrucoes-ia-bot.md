@@ -157,6 +157,9 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   `128cpo` = `128GB CPO`; `NNNcpo` grudado = CPO.
 - **Bateria vence "lacrado":** se a linha tem bateria (`%`, 🔋, 🪫 ou a palavra
   "bateria"), a condição é **Seminovo** mesmo que a linha diga "lacrado".
+  A bateria pode vir como `"85+🔋"` (número ANTES do emoji) — a saúde
+  (85) NÃO vai para o nome do modelo. `"por max"` é erro de digitação de
+  `"pro max"` (ex.: `"12 por max"` = iPhone 12 Pro Max).
 - **As-is:** `"as-is"` (com hífen), `"as is"` (com espaço) e `"asis"` (grudado) são
   todos **As-is**. As-is é seminovo com defeito/uso, NÃO é lacrado.
 - **Condição na linha do modelo vale para as linhas de baixo:** a Pro Phone escreve
@@ -552,7 +555,9 @@ para não fazer o trabalho do bot:
     Entrada: `airpods 5 R$ 970` (sem cor na linha) → cor **null** — nunca
     "Branco" só porque AirPods são brancos. Entrada: `iphone 15 128GB HN Azul
     R$ 3700` → registro normal (não deixe de fora: toda linha com preço vira
-    registro ou vai para `problemas`).
+    registro ou vai para `problemas`). **Preço pode vir sem "R$":** a JNB
+    escreve só o número (`"🖤1350"` = Preto, R$ 1.350) — número de 4 dígitos
+    numa linha de cor É preço, não ignore.
 
 ## 12. Checklist final antes de devolver o JSON
 

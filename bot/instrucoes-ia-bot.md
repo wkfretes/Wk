@@ -115,6 +115,12 @@ Regras do formato:
   → nome `ipad 11 a16` (não só `ipad 11`); `garmin forerunner 165 010` → nome
   `garmin forerunner 165 010`; `magic keyboard mjlx4ll` → nome
   `magic keyboard mjlx4ll`.
+- **"garantia 1 ano" NÃO faz parte do nome.** É informação de garantia, não do
+  modelo — tire do nome (ex.: `iphone 17 garantia 1 ano` → nome `iphone 17`).
+- **Palavras com acento ficam inteiras.** Não quebre `geração` em "gera o",
+  `indonésia` em "indon sia" nem `índigo` em "ndigo": a palavra com acento é uma
+  só (ex.: `redmi pad indonésia` → nome `redmi pad indonesia`; `macbook neo
+  Índigo` → nome `macbook neo`, cor Índigo).
 - **Devolva nomes em português, como estão na lista.** Não traduza para inglês:
   "4 unidades" não vira "4 pack".
 - **Tamanho de relógio sem "mm":** se o tamanho vier só com o número (ex.:
@@ -195,6 +201,9 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
     **SÓ em produto Apple.** Em produto de outra marca (Xiaomi, Samsung, Garmin
     etc.), mantenha a cor como o fornecedor escreveu — se ele escreveu "Prata",
     devolva "Prata", não "Prateado".
+  - `"sulver"` (erro de digitação do fornecedor para "silver") = **Prateado** em
+    produto Apple. E a palavra `"prateado"` escrita pelo fornecedor também é
+    **Prateado** (vale para MacBook Neo e qualquer Apple).
   - Burgundy no iPhone 18 Pro = **Bordô**
   - Cosmic Orange = **Laranja-cósmico**
   - Deep Blue = **Azul-intenso** (é o azul do iPhone **17** Pro — NÃO use no 18 Pro)
@@ -296,6 +305,10 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.
+  **Marca de relógio é sempre `"apple watch"`** — tanto faz se o nome é `"watch s12"`
+  ou `"apple watch se 3"`. Nunca use marca `"apple"` para relógio.
+- **Motorola:** tanto faz se o fornecedor escreve `"Motorola G06"` ou só `"Moto G06"` —
+  a marca é sempre `"motorola"`. Nunca use marca `"moto"`.
 - Outras marcas que aparecem (Samsung, Oukitel etc.): leia o nome como está, sem
   forçar para Apple. Um "iphone" sem modelo com preço baixo pode ser outra marca
   (ex.: Oukitel) — descarte e registre em `problemas`.
@@ -510,3 +523,7 @@ para não fazer o trabalho do bot:
 - [ ] "Swap" está no campo condicao, nunca no campo variante?
 - [ ] "iPad 11" não virou tela 11" (11 é a geração)?
 - [ ] "17 e 256gb" virou iPhone 17 (não 17e)?
+- [ ] Marca de relógio é "apple watch" (nunca "apple") e marca de Motorola é
+      "motorola" (nunca "moto")?
+- [ ] "sulver" virou Prateado, "garantia 1 ano" saiu do nome e as palavras com
+      acento (geração, indonésia, índigo) ficaram inteiras?

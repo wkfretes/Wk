@@ -73,10 +73,14 @@ function salvarEstado(){ try{ fs.writeFileSync(STATE, JSON.stringify(estado)); }
 // ---------- CONTATOS PADRÃO (contatos.json) ----------
 // Números que o Walter salvou no painel do site. O bot não enxerga o painel
 // (fica só no navegador dele), então o contatos.json deixa esses números como
-// padrão: quando o WhatsApp não entrega o telefone (LID), o bot usa o daqui.
+// FALLBACK: quando o WhatsApp não entrega o telefone (LID), o bot usa o daqui.
+// O número oficial é o de quem postou a lista (regra do Walter, 09/12/2026);
+// o contatos.json só entra quando o resolvedor não devolve nada, e nunca
+// sobrescreve o número que o WhatsApp já entregou (ver aplicarContatos).
 // Formato: { "NOME DA LOJA": "5511999999999" } — só dígitos, com DDI.
 // A chave é o nome da loja; a comparação ignora acento, maiúscula e pontuação.
-// Pra mudar um número, edita o contatos.json e reinicia o bot (não precisa mexer no código).
+// Pra mudar o número de uma loja sem número resolvido, edita o contatos.json
+// e reinicia o bot (não precisa mexer no código).
 let CONTATOS = {};
 try { CONTATOS = JSON.parse(fs.readFileSync(path.join(__dirname, 'contatos.json'), 'utf8')); } catch {}
 function normContato(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
@@ -87,10 +91,12 @@ function contatoPadrao(nome){
   }
   return '';
 }
-// aplica os contatos padrão às lojas que já estão no estado.json.
-// O contatos.json manda: se tem número pra loja, ele vale (corrige número velho/errado).
-// Loja fora do contatos.json mantém o número que já tinha (ex.: o que o WhatsApp entregou).
-function aplicarContatos(){ for (const k in estado.lojas){ const e = estado.lojas[k]; const c = contatoPadrao(e.store); if (c) e.contact = '+'+c; } }
+// aplica os contatos padrão às lojas que ainda NÃO têm número.
+// O contatos.json é FALLBACK (regra do Walter, 09/12/2026): o número oficial é o
+// de quem postou a lista (o que o WhatsApp entregou). Por isso NÃO sobrescreve
+// o contato que já existe — só preenche quando está vazio (ex.: o resolvedor
+// não devolveu nada, ou o número guardado era LID/quebrado e foi limpo acima).
+function aplicarContatos(){ for (const k in estado.lojas){ const e = estado.lojas[k]; if(e.contact) continue; const c = contatoPadrao(e.store); if (c) e.contact = '+'+c; } }
 aplicarContatos(); salvarEstado();
 
 // ---------- CORREÇÃO ÚNICA 2026-12-09: EMILIO SHOP — lacrados que eram seminovo ----------
@@ -390,6 +396,16 @@ function soDigitos(s){ return (s||'').replace(/\D/g,''); }
 // --- telefone válido (BR OU estrangeiro). Aceita 8–13 dígitos; o LID (14+) é rejeitado. ---
 function ehFoneValido(d){ d=soDigitos(d); return d.length>=8 && d.length<=13; }
 
+// --- normaliza telefone: o WhatsApp às vezes devolve o número do Líbano com um 0
+// a mais no fim (ex.: 961789067300 em vez de 96178906730). Número libanês tem 11
+// dígitos (961 + 8); 12 dígitos começando com 961 e terminando em 0 é esse erro —
+// tira o 0 final. Só dispara nesse padrão, então não mexe em número válido.
+function normalizarFone(d){
+  d=soDigitos(d);
+  if(d.length===12 && d.startsWith('961') && d.endsWith('0')) d=d.slice(0,11);
+  return d;
+}
+
 // --- duplicata de loja: o mesmo fornecedor pode chegar 2x, uma vez com o número
 // e outra com o LID (código interno do WhatsApp, sem nome), ou com o texto idêntico.
 // Mesma loja = mesmo telefone, ou texto idêntico. Guarda uma vez só, com o nome
@@ -406,6 +422,35 @@ function chaveDaLoja(senderRaw, tel, texto, nome){
   for(const [k,v] of Object.entries(estado.lojas)){ if(v.text===texto) return k; }
   return telD || senderRaw;
 }
+// --- nome de loja conhecida: está no contatos.json (chave) ou é um nome
+// canônico de apelido (valor do apelidos.json). Usado pela trava de segurança
+// do chavePorGrupo: só bloqueia a junção quando os dois lados são lojas
+// conhecidas e diferentes.
+function ehLojaConhecida(nome){
+  const n=normContato(nome);
+  if(!n) return false;
+  for(const k of Object.keys(CONTATOS)){ if(normContato(k)===n) return true; }
+  for(const v of Object.values(APELIDOS)){ if(normContato(v)===n) return true; }
+  return false;
+}
+// --- MESMO GRUPO = UMA LOJA SÓ (regra do Walter, 09/12/2026) ---
+// Se duas pessoas postam lista no mesmo grupo do WhatsApp, é a mesma loja —
+// não duplica. Devolve a chave da entrada que já tem esse grupo (campo `grupo`,
+// o JID do grupo), ou null. Trava de segurança: se o grupo já tem uma loja
+// conhecida e a lista que chegou é de OUTRA loja conhecida (nome canônico
+// diferente), NÃO junta — são duas lojas diferentes dividindo o mesmo grupo.
+// Nome de pessoa (não conhecido) ou "Loja NNNN" não trava: nesse caso o grupo
+// manda, como o Walter pediu.
+function chavePorGrupo(grupoJid, nomeCanon){
+  if(!grupoJid) return null;
+  for(const [k,v] of Object.entries(estado.lojas)){
+    if(!v || v.grupo!==grupoJid) continue;
+    if(v.store && nomeCanon && !ehFallbackLoja(v.store) && !ehFallbackLoja(nomeCanon)
+       && !mesmoNome(v.store, nomeCanon) && ehLojaConhecida(v.store) && ehLojaConhecida(nomeCanon)) continue;
+    return k;
+  }
+  return null;
+}
 function dedupLojasMap(lojas){
   const out={};
   for(const [k,v] of Object.entries(lojas||{})){
@@ -416,10 +461,18 @@ function dedupLojasMap(lojas){
       if(telD && v2.contact && soDigitos(v2.contact)===telD && (v2.text===v.text || mesmoNome(v2.store,v.store) || ehFallbackLoja(v2.store) || ehFallbackLoja(v.store))) { alvo=k2; break; }
     }
     if(!alvo){ for(const [k2,v2] of Object.entries(out)){ if(v2.text===v.text){ alvo=k2; break; } } }
+    // Mesmo grupo = uma loja só (regra do Walter, 09/12/2026): duas entradas com
+    // o mesmo grupo são a mesma loja (dois remetentes). Só junta quando os nomes
+    // concordam (ou um é "Loja NNNN"); nomes diferentes e conhecidos são lojas
+    // diferentes no mesmo grupo e ficam separadas.
+    if(!alvo){ for(const [k2,v2] of Object.entries(out)){
+      if(v.grupo && v2.grupo===v.grupo && (mesmoNome(v2.store,v.store) || ehFallbackLoja(v2.store) || ehFallbackLoja(v.store))) { alvo=k2; break; }
+    } }
     if(alvo){
       const a=out[alvo];
       if(ehFallbackLoja(a.store) && !ehFallbackLoja(v.store)) a.store=v.store;
       if(!a.contact && v.contact) a.contact=v.contact;
+      if(!a.grupo && v.grupo) a.grupo=v.grupo;
       // Mesma loja em 2 entradas (ex.: ALXP e Loja 4508, mesmo telefone): junta as
       // listas em vez de trocar uma pela outra — senão os produtos da lista mais
       // velha somem. mesclarListas preserva os produtos antigos e atualiza preços.
@@ -440,7 +493,7 @@ async function resolverNumeroReal(sock, m, grupoJid){
   const part = m.key?.participant || m.participant || '';
   const fones = [];
   const addFone = v => { const s=''+(v||''); if(s.includes('@lid')) return;     // nunca aceita LID
-    const d=soDigitos((s.includes('@')?s.split('@')[0]:s)); if(d) fones.push(d); };
+    const d=normalizarFone((s.includes('@')?s.split('@')[0]:s)); if(d) fones.push(d); };
   const souPhoneJid = v => { const s=''+(v||''); return s && (s.includes('@s.whatsapp.net') || !s.includes('@')); };
   if(part.includes('@s.whatsapp.net')) addFone(part);        // já veio como telefone
   if(souPhoneJid(m.key?.participantPn)) addFone(m.key.participantPn);
@@ -845,14 +898,18 @@ async function main(){
       const senderJid=m.key?.participant||jid;
       const senderRaw=soDigitos(senderJid.split('@')[0]);   // chave estável por remetente (pode ser LID)
       const nome=(m.pushName||('Loja '+senderRaw.slice(-4))).trim();
-      // número: primeiro o que o WhatsApp entrega (LID→telefone); se não vier, usa o
-      // contato padrão do contatos.json (números que o Walter salvou no painel do site)
-      // contatos.json (número confirmado pelo Walter) tem prioridade: o resolvedor
-      // devolve um 0 a mais nos números do Líbano (ex.: 961789067300 em vez de 96178906730).
-      const tel=contatoPadrao(nome) || (await resolverNumeroReal(sock, m, jid));
+      // NÚMERO OFICIAL: o de quem postou a lista (regra do Walter, 09/12/2026).
+      // Primeiro o resolvedor (número que o WhatsApp entrega do remetente); só
+      // quando ele não devolve nada usa o contatos.json como fallback. O
+      // resolvedor já normaliza o número do Líbano (tira o 0 extra no fim).
+      const tel=(await resolverNumeroReal(sock, m, jid)) || contatoPadrao(nome);
       if(estado.dia!==hoje()){ estado={dia:hoje(),lojas:{},ultimasListas:estado.ultimasListas||null,ultimoReset:null}; zerarAlertas(); }
-      // mesma loja chegando 2x (LID + telefone, ou texto idêntico): guarda uma vez só, com o nome real e o telefone
-      const chave=chaveDaLoja(senderRaw, tel, texto, nome);
+      // MESMO GRUPO = UMA LOJA SÓ (regra do Walter, 09/12/2026): duas pessoas
+      // postando no mesmo grupo são a mesma loja — mescla na entrada do grupo
+      // mesmo que o remetente/telefone seja diferente. A dedup por telefone/
+      // texto (chaveDaLoja) fica como fallback pras entradas antigas sem grupo.
+      const nomeCanon=apelido(nome)||nome;
+      const chave=chavePorGrupo(jid, nomeCanon) || chaveDaLoja(senderRaw, tel, texto, nome);
       const antigo=estado.lojas[chave];
       let nomeFinal=nome;
       if(antigo){ const af=ehFallbackLoja(antigo.store), nf=ehFallbackLoja(nome); nomeFinal=(af&&!nf)?nome:antigo.store; }
@@ -873,7 +930,7 @@ async function main(){
         catch(e){ console.log('  ⚠️ reforço de IA falhou:', e.message); }
         finally{ ocupado=false; }
       }
-      estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoFinal, at:Date.now() };
+      estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoFinal, at:Date.now(), grupo: jid };
       salvarEstado(); dirty=true; checarMudancaPreco();
       console.log(`📥 lista de "${nome}" ${tel?('— '+tel):'— (sem número; botão fica oculto)'}`);
     }

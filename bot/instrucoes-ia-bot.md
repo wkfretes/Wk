@@ -306,6 +306,10 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   número é Xiaomi, não é outro produto). `"COM CAMERA LEICA"` é descrição de
   recurso, não do modelo — tire do nome (ex.: `MI 15 5G 12/512 COM CAMERA
   LEICA` → nome `mi 15 5g`).
+  **Não duplique a marca no nome:** se o nome já contém "xiaomi" (ex.: `robo
+  xiaomi h50 pro`, `aspiradora xiaomi`), NÃO coloque "xiaomi" de novo na
+  frente. O mesmo vale para Garmin (ex.: `garmin forerunner 165`, não
+  `garmin garmin forerunner 165`).
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.

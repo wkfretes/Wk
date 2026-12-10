@@ -172,6 +172,8 @@ function cleanName(text){
   n=n.replace(/\b\d+\s*horas?\b/g,' ');
   // "garantia 1 ano" / "garantia 2 anos" — informação de garantia, não do nome.
   n=n.replace(/\bgarantia\s+\d+\s*anos?\b/g,' ');
+  // "com camera leica" — descrição de recurso (câmera Leica), não do modelo.
+  n=n.replace(/\bcom\s+camera\s+leica\b/g,' ').replace(/\bcamera\s+leica\b/g,' ');
   // Ordinal da geração ("3ª geração" → "3a geracao" depois da transliteração).
   // O "N" só some quando já está no nome ("airpods 3 3a geracao" → "airpods 3");
   // quando ele É o modelo ("ipad 11a geracao" → "ipad 11"), o número fica.
@@ -240,7 +242,7 @@ function canonicalName(name, brand){
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
 const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','airtag',
-  'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
+  'redmi','poco','realme','honor','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
   'kingkong','king kong','cubot','doogee','oukitel','ulefone','blackview','oscal','fossibot','nothing phone'];
 /* ---------- RELÓGIO (Apple Watch) ----------
    "SERIE ULTRA 4 49MM", "SERIE S12 42MM", "Watch S10 46mm" — o nome vem como
@@ -288,6 +290,7 @@ function parseModel(line){
   else if(/\bmi\s*band\b/.test(low)) brand='xiaomi';   // "Mi band 9 active" é Xiaomi, mesmo sem a palavra XIAOMI na linha
   else if(/\bwatch\s+[456]\b/.test(low) && !/series|ultra|\bse\b|apple/.test(low)) brand='xiaomi';   // "Watch 5 active" é Xiaomi Watch; Apple Watch vem como "Apple Watch"/"Series"/"Ultra"/"SE"
   else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple watch';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
+  else if(/\bmi\s+\d/.test(low)) brand='xiaomi';   // "MI 15T PRO", "MI 17" são Xiaomi Mi (o "mi" sozinho não entra no BRANDS porque casaria "mini"/"prime"; "redmi" não casa porque não há fronteira antes do "mi")
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     // "14\"" no início é tela (MacBook/iPad), não iPhone 14: o "14" é a medida

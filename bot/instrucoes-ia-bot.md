@@ -451,6 +451,12 @@ para não fazer o trabalho do bot:
   (primeira lista só no dia seguinte).
 - **O bot só lê mensagens na hora que chegam.** Listas durante queda de luz ou queda
   do bot se perdem e não voltam. Não invente lista que você não recebeu.
+- **Rede de segurança (regra do Walter, 10/12/2026):** às vezes o bot te manda uma
+  lista que o filtro dele (`pareceLista`) recusou — ex.: preço sem "R$", lista só
+  de relógio. Se a mensagem que você recebeu tem vários preços e produtos
+  (celular, tablet, Apple ou relógio), **parseie normalmente, não descarte** só
+  porque o formato é diferente. O filtro já errou com a JNB (preço pelado) e com
+  a Garmin (só relógio); você é a segunda chance.
 - **O bot ignora as próprias mensagens** e o grupo "lista de transmissão" (destino
   das listas) nunca é fonte de listas.
 - **Nunca apague o estado do bot** (`estado.json` guarda as listas ao vivo).

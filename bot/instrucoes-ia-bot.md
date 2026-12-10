@@ -287,9 +287,11 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
 - Se o título de acessório vier seguido só de cor e preço, sem nome de modelo
   (ex.: `SMART KEYBOARD` + `Preto R$ 840`), o item é o próprio acessório
   (`smart keyboard`, Preto, R$ 840).
-- **Acessório solto é registro válido:** fonte, cabo e outros acessórios sem
-  modelo são registros válidos — inclua como acessório com o preço da linha,
-  mesmo sem modelo (ex.: `Fonte original R$ 100`, `Cabo original R$ 60`).
+- **Acessório solto FORA do escopo NÃO é registro (regra do Walter, 10/12/2026):**
+  fonte, cabo e outros acessórios genéricos sem modelo e sem armazenamento
+  (ex.: `Fonte original R$ 100`, `Cabo original R$ 60`) vão para `problemas`
+  como fora do escopo — NUNCA virem registro. Acessório Apple COM nome de
+  produto (Smart Keyboard, Magic Mouse, AirTag, Apple Pencil) continua válido.
 
 ## 8. Regras de marcas
 
@@ -552,10 +554,11 @@ para não fazer o trabalho do bot:
     Entrada: `⚫️preto 7750` sob "macbook air m5 512GB 16GB 13\"" → cor
     **Preto** (o fornecedor escreveu "preto" — não invente Meia-noite).
 
-19. **Cor com typo + acessório solto:**
+19. **Cor com typo + acessório solto fora do escopo:**
     Entrada: `⚪️sulver 8650` sob "iphone 18 pro max 256GB" → cor **Prateado**
     ("sulver" é typo de silver). Entrada: `♻️ *Fonte original* R$ 100` →
-    registro `fonte original`, Lacrado, R$ 100 (acessório solto é válido).
+    fora do escopo: vai para `problemas`, NÃO vira registro (fonte/cabo estão
+    fora do escopo desde 10/12 — só acessório Apple com nome de produto vale).
 
 20. **Nunca invente cor, e nunca suma com linha com preço:**
     Entrada: `airpods 5 R$ 970` (sem cor na linha) → cor **null** — nunca

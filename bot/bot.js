@@ -355,9 +355,9 @@ try{
 // ---------- JNB MANUAL (lista das 08:45 de 10/12/2026, adicionada à mão) ----------
 // A JNB postou às 08:45 mas o pareceLista descartou (preço sem R$). A lista foi
 // adicionada manualmente ao Supabase/GitHub; esta migração garante que o bot
-// não a apague na próxima publicação. Quando a JNB repostar, o bot cria a
-// entrada real (com o número do remetente) — aí a manual pode duplicar e deve
-// ser removida. Chave 'JNB' é provisória (sem telefone oficial ainda).
+// não a apague na próxima publicação. Número oficial 5511965555554 (Isabella,
+// confirmado pelo Walter em 10/12/2026) — a chave é o telefone, então quando a
+// JNB repostar desse número o bot mescla na mesma entrada, sem duplicar.
 try{
   const MARCA_JNB=path.join(__dirname,'.fix-jnb-manual-20261210');
   if(!fs.existsSync(MARCA_JNB)){
@@ -425,7 +425,9 @@ try{
     ].join('\n');
     const jaTem=Object.values(estado.lojas||{}).some(e=>/jnb/i.test(e.store||''));
     if(!jaTem){
-      estado.lojas['JNB']={ store:'JNB CELULARES', contact:'', text:JNB_TEXTO, at:Date.now(), grupo:'' };
+      // Chave = telefone oficial (5511965555554, da Isabella): quando a JNB
+      // repostar desse número, o bot acha esta entrada e mescla, sem duplicar.
+      estado.lojas['5511965555554']={ store:'JNB CELULARES', contact:'5511965555554', text:JNB_TEXTO, at:Date.now(), grupo:'' };
       salvarEstado(); dirty=true;
       console.log('  🔧 JNB manual adicionada (60 iPhones seminovos, lista das 08:45)');
     }

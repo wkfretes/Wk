@@ -1115,6 +1115,16 @@ async function main(){
   sock.ev.on('messages.upsert', async ({ messages, type })=>{
     if(type!=='notify') return;   // só mensagens novas; ignora o histórico antigo
     for(const m of messages){
+      // DIAGNOSTICO mcsp (10/12/2026): a mcsp postou 2x e nada chegou ao bot.
+      // Loga TODA mensagem de grupo que chega, antes de qualquer filtro, pra ver
+      // se a da mcsp chega e onde ela morre. Remover quando achar a causa.
+      try{
+        const _jid=m.key?.remoteJid||'';
+        const _txt=textoDaMensagem(m)||'';
+        if(_jid.endsWith('@g.us') && _txt){
+          console.log('  MSG ' + _jid + ' de "' + (m.pushName||'').slice(0,20) + '" (' + _txt.length + ' chars): "' + _txt.slice(0,60).replace(/\n/g,' ') + '"');
+        }
+      }catch{}
       if(m.key?.fromMe) continue;   // as listas que o próprio bot publica não viram "lista de loja"
       const jid=m.key?.remoteJid||'';
       if(!jid.endsWith('@g.us')) continue;

@@ -644,6 +644,26 @@ function isDivider(line){
   if(/^[\s━─═\-_=·.]{3,}$/.test(line)) return true;   // linha só de traços (━━━), que toda loja usa como separador
   return /linha (redmi|poco|realme|hotwav|xiaomi)|tablets|smartwatch|🎧|fones|carregadores|acess[oó]rios|🔥\s*(realme|xiaomi|hotwav|oukitel|go mi|poco)\b|a series|c series|m series|x series|f series|\d+ series/i.test(line);
 }
+// PERFUME (fora do escopo, regra do Walter 10/12/2026): linha de catálogo de
+// perfume não é produto — pula a linha inteira, antes de virar cabeçalho ou
+// registro. "Honor"/"Galaxy" de perfume (Risala, Bade Al Oud, Galaxy Sport)
+// viravam marca de celular e o preço das linhas seguintes grudava no
+// cabeçalho, gerando 7 "problemas" a cada catálogo da TOP ELETRÔNICOS (ex.:
+// "Honor Ciel Elite Risala - R$ 145 Unissex", "Galaxy Sport -R$ 130
+// Masculino") — sem nunca virar oferta no site (a validação já descartava).
+// Perfume tem gênero (Unissex/Masculino/Feminino, com os erros de digitação e
+// as grafias FR/ES que o fornecedor usa), selo Anvisa, EDT/EDP, ml, Oud,
+// Risala ou a palavra perfume/decante — nada disso existe numa lista de
+// celular. Só pula se a linha NÃO trouxer indício de aparelho (GB/TB ou
+// iphone/ipad/macbook/watch), pra não perder uma oferta de relógio com
+// pulseira "feminina", por exemplo.
+function isLinhaPerfume(line){
+  const l=String(line||'').toLowerCase();
+  const ehPerfume=/\b(unis\w*|mascul\w*|maculin\w*|fem[ei]nin\w*|femino|femme|homme)\b|\bselo\s+anvisa\b|\bdecante?s?\b|\bed[tp]\b|\b\d+\s?ml\b|\boud\b|\brisala\b|\bperfume\b/.test(l);
+  if(!ehPerfume) return false;
+  if(/\b\d+\s*(gb|tb)\b/.test(l) || /\b(iphone|ipad|macbook|apple\s*watch|watch|airpods)\b/.test(l)) return false;
+  return true;
+}
 // Lê o texto de UMA loja e devolve os registros (modelo, preço, cor, condição, loja, telefone).
 // ---------- validação automática ----------
 // O parser não deixa dado errado sair: preço absurdo, nome com lixo de condição,
@@ -730,6 +750,9 @@ function parseLoja(text, store, contact){
     if(!line.trim()) continue;
     // linha só com telefone (ex.: "(11) 98765-4321") não é preço nem modelo
     if(!/[a-zA-ZÀ-ÿ]/.test(line) && line.replace(/\D/g,'').length>=10) continue;
+    // PERFUME: linha de catálogo de perfume não é produto — pula antes de
+    // virar cabeçalho ou registro (ver isLinhaPerfume).
+    if(isLinhaPerfume(line)) continue;
     // "Lacrado" sozinho logo após um modelo é a condição DELE, não uma nova seção
     if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim().replace(/^[*\s]+|[*\s]+$/g,''))){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;

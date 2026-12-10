@@ -608,6 +608,36 @@ try{
 }catch(err){ console.log('  ⚠️ migração MCSP manual falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- ALI = JNB (lista das 11:11 de 10/12/2026, juntada à JNB a pedido do Walter) ----------
+// O Ali postou 40 iPhones lacrados às 11:11 e o bot contou como loja separada
+// (20 lojas), mas o Ali é da JNB (confirmado pelo Walter em 10/12/2026).
+// A entrada da JNB foi criada manual (sem grupo), então a regra "mesmo grupo =
+// uma loja" não achou a JNB quando o Ali postou no grupo dela. Esta migração
+// mescla o texto do Ali na JNB, apaga a entrada separada e grava o grupo da
+// JNB (o grupo de onde o Ali postou), para as próximas listas dele caírem
+// direto na JNB sem duplicar.
+try{
+  const MARCA_ALI=path.join(__dirname,'.fix-ali-jnb-20261210');
+  if(!fs.existsSync(MARCA_ALI)){
+    const chavesAli=Object.keys(estado.lojas||{}).filter(k=>String((estado.lojas[k]||{}).store||'').trim().toLowerCase()==='ali');
+    const jnb=estado.lojas['5511965555554'];
+    if(chavesAli.length && jnb){
+      for(const k of chavesAli){
+        const ali=estado.lojas[k];
+        if(ali && ali.text){
+          jnb.text=mesclarListas(jnb.text, ali.text, jnb.store, jnb.contact||'');
+          if(!jnb.grupo && ali.grupo) jnb.grupo=ali.grupo;
+        }
+        delete estado.lojas[k];
+      }
+      salvarEstado();
+      console.log('  🔧 Ali (JNB) mesclado na JNB (40 iPhones lacrados, lista das 11:11)');
+    }
+    try{ fs.writeFileSync(MARCA_ALI,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração Ali/JNB falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

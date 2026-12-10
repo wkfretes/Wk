@@ -306,10 +306,22 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   número é Xiaomi, não é outro produto). `"COM CAMERA LEICA"` é descrição de
   recurso, não do modelo — tire do nome (ex.: `MI 15 5G 12/512 COM CAMERA
   LEICA` → nome `mi 15 5g`).
-  **Não duplique a marca no nome:** se o nome já contém "xiaomi" (ex.: `robo
-  xiaomi h50 pro`, `aspiradora xiaomi`), NÃO coloque "xiaomi" de novo na
-  frente. O mesmo vale para Garmin (ex.: `garmin forerunner 165`, não
-  `garmin garmin forerunner 165`).
+  **Não duplique a marca no nome:** se o nome já contém "xiaomi" (ex.:
+  `xiaomi mi 15 5g`), NÃO coloque "xiaomi" de novo na frente. O mesmo vale
+  para Garmin (ex.: `garmin forerunner 165`, não `garmin garmin forerunner 165`).
+- **ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet
+  e produto Apple.** FORA do escopo: perfume, Garmin, robô/aspirador, Oura,
+  fonte/cabo e outros acessórios — descarte, NUNCA invente preço nem transforme
+  em celular. Perfume é o caso mais traiçoeiro: o fornecedor escreve nomes como
+  `"HONOR CIEL ELITE RISALA"`, `"HONOR ROYAL ELITE RISALA"`, `"BADE AL OUD
+  HONOR GLORY"` e `"GALAXY SPORT"` — `"Honor"` e `"Galaxy"` aqui são nomes de
+  perfume, NÃO são celular. O sinal é a falta de armazenamento: celular e
+  tablet sempre têm GB; perfume, Garmin, robô, Oura, fonte e cabo NÃO têm.
+  Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`, `"ROBO
+  XIAOMI S40"`) também estão FORA — não são celular, tablet nem Apple.
+  Apple sem armazenamento vale (iPhone, iPad, MacBook, Apple Watch, AirPods,
+  AirTag, Apple Pencil, Magic Keyboard/Mouse/Trackpad, Smart Folio/Keyboard);
+  tablet sem armazenamento listado vale se o nome indica tablet (`pad`/`tab`).
 - **Apple Watch:** `"Watch S10"`, `"Watch S11"`, `"Watch Series"`, `"Watch Ultra"`,
   `"Watch SE"` sem a palavra Apple são Apple Watch. Tamanhos 38–49mm, cada um é um
   modelo próprio.
@@ -320,17 +332,6 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
 - **Honor:** `"HONOR PLAY 20A"`, `"HONOR X7"` etc. são da marca Honor (não é
   Huawei nem Motorola). Se o nome não tiver "honor", acrescente o prefixo
   `honor`.
-- **Robôs/aspiradores Xiaomi — marca `"robo"` (aba "Robôs Xiaomi"):**
-  `"ASPIRADOR ROBOT VACUMM X10"`, `"ASPIRADOR VACUMM S20"`, `"ROBO XIAOMI S40"`
-  etc. são produtos separados, cada modelo com seu preço — NÃO junte tudo num
-  "aspiradora" genérico. Preserve o modelo no nome: `aspirador x10`,
-  `aspirador s20`, `aspirador s20 plus`, `aspirador x20 plus`, `aspirador h50 pro`,
-  `aspirador x20 max`, `robo s40`, `robo s40 pro`, `robo h40`, `robo h50`,
-  `robo h50 pro`. A voltagem (`220V`, `110V`, `BIVOLT`) NÃO faz parte do nome.
-  `"WIHTE"` é erro de digitação de WHITE e vira cor **Branco** (igual a
-  `"WHITE"` e `"BRANCO"`). O preço pode vir solto numa linha (`2030`) e a cor
-  na linha seguinte (`BRANCO`), ou junto com a cor (`WIHTE 1350`) — nos dois
-  casos o preço é daquele modelo e daquela cor.
 - Outras marcas que aparecem (Samsung, Oukitel etc.): leia o nome como está, sem
   forçar para Apple. Um "iphone" sem modelo com preço baixo pode ser outra marca
   (ex.: Oukitel) — descarte e registre em `problemas`.
@@ -563,10 +564,9 @@ para não fazer o trabalho do bot:
 - [ ] "MI 15/17" virou Xiaomi Mi (não grudou no produto anterior) e "HONOR" virou
       marca honor (não sumiu nem grudou no anterior)? "COM CAMERA LEICA" saiu
       do nome?
-- [ ] Aspirador/robô: cada modelo virou um produto separado com marca "robo"
-      (aspirador x10/s20/s20 plus/x20 plus/h50 pro/x20 max, robo s40/s40 pro/h40/
-      h50/h50 pro)? "WIHTE" virou Branco e a voltagem (220V/110V/BIVOLT) saiu
-      do nome?
+- [ ] ESCOPO: só celular, tablet e produto Apple entraram? Perfume ("Honor"/
+      "Galaxy" de perfume), Garmin, robô/aspirador, Oura, fonte/cabo ficaram
+      FORA? Nenhum iPhone/iPad/MacBook/Watch/AirPods legítimo sumiu?
 - [ ] Mesmo grupo = uma loja só: duas pessoas postando no mesmo grupo não viraram
       duas lojas? O número oficial é o de quem postou (contatos.json só fallback)?
       Loja que já tinha número manteve o número (só muda se o Walter falar)?

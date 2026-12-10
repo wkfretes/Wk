@@ -351,6 +351,89 @@ try{
 }catch(err){ console.log('  ⚠️ correção Pro Phone robo falhou:', err.message); }
 // ------------------------------------------------------
 
+
+// ---------- JNB MANUAL (lista das 08:45 de 10/12/2026, adicionada à mão) ----------
+// A JNB postou às 08:45 mas o pareceLista descartou (preço sem R$). A lista foi
+// adicionada manualmente ao Supabase/GitHub; esta migração garante que o bot
+// não a apague na próxima publicação. Quando a JNB repostar, o bot cria a
+// entrada real (com o número do remetente) — aí a manual pode duplicar e deve
+// ser removida. Chave 'JNB' é provisória (sem telefone oficial ainda).
+try{
+  const MARCA_JNB=path.join(__dirname,'.fix-jnb-manual-20261210');
+  if(!fs.existsSync(MARCA_JNB)){
+    const JNB_TEXTO=[
+    "iphone 12 128GB Preto Seminovo R$ 1350",
+    "iphone 12 128GB Branco Seminovo R$ 1350",
+    "iphone 12 128GB Roxo Seminovo R$ 1350",
+    "iphone 12 pro 128GB Laranja Seminovo R$ 1750",
+    "iphone 12 pro 128GB Azul Seminovo R$ 1750",
+    "iphone 12 pro 128GB Branco Seminovo R$ 1750",
+    "iphone 12 pro 128GB Preto Seminovo R$ 1750",
+    "iphone 12 pro max 128GB Branco Seminovo R$ 2150",
+    "iphone 12 pro max 128GB Laranja Seminovo R$ 2150",
+    "iphone 13 128GB Branco Seminovo R$ 1750",
+    "iphone 13 128GB Preto Seminovo R$ 1750",
+    "iphone 13 128GB Azul Seminovo R$ 1750",
+    "iphone 13 pro 128GB Preto Seminovo R$ 2300",
+    "iphone 13 pro 128GB Branco Seminovo R$ 2300",
+    "iphone 13 pro 256GB Preto Seminovo R$ 2550",
+    "iphone 13 pro 256GB Branco Seminovo R$ 2590",
+    "iphone 13 pro max 128GB Azul Seminovo R$ 2590",
+    "iphone 13 pro max 128GB Branco Seminovo R$ 2590",
+    "iphone 13 pro max 128GB Laranja Seminovo R$ 2590",
+    "iphone 13 pro max 128GB Preto Seminovo R$ 2590",
+    "iphone 14 128GB Preto Seminovo R$ 1850",
+    "iphone 14 128GB Branco Seminovo R$ 1850",
+    "iphone 14 128GB Azul Seminovo R$ 1850",
+    "iphone 14 128GB Vermelho Seminovo R$ 1850",
+    "iphone 14 plus 128GB Roxo Seminovo R$ 2200",
+    "iphone 14 plus 128GB Vermelho Seminovo R$ 2200",
+    "iphone 14 plus 128GB Azul Seminovo R$ 2200",
+    "iphone 14 plus 128GB Preto Seminovo R$ 1700",
+    "iphone 14 pro 128GB Roxo Seminovo R$ 2500",
+    "iphone 14 pro 128GB Laranja Seminovo R$ 2650",
+    "iphone 14 pro 128GB Branco Seminovo R$ 2650",
+    "iphone 14 pro max 128GB Roxo Seminovo R$ 2990",
+    "iphone 14 pro max 128GB Branco Seminovo R$ 2990",
+    "iphone 14 pro max 128GB Laranja Seminovo R$ 2990",
+    "iphone 14 pro max 128GB Preto Seminovo R$ 2990",
+    "iphone 14 pro max 256GB Preto Seminovo R$ 3200",
+    "iphone 14 pro max 256GB Branco Seminovo R$ 3200",
+    "iphone 14 pro max 256GB Roxo Seminovo R$ 3200",
+    "iphone 14 pro max 256GB Laranja Seminovo R$ 3200",
+    "iphone 15 128GB Azul Seminovo R$ 2550",
+    "iphone 15 128GB Rosa Seminovo R$ 2550",
+    "iphone 15 128GB Preto Seminovo R$ 2550",
+    "iphone 15 plus 128GB Preto Seminovo R$ 2490",
+    "iphone 15 pro 128GB Titânio Branco Seminovo R$ 3250",
+    "iphone 15 pro 128GB Titânio Preto Seminovo R$ 3250",
+    "iphone 15 pro 256GB Titânio Branco Seminovo R$ 3600",
+    "iphone 15 pro 256GB Titânio Preto Seminovo R$ 3600",
+    "iphone 15 pro max 256GB Titânio Branco Seminovo R$ 3900",
+    "iphone 15 pro max 256GB Titânio Preto Seminovo R$ 3900",
+    "iphone 15 pro max 256GB Grafite Seminovo R$ 3900",
+    "iphone 15 pro max 512GB Grafite Seminovo R$ 4000",
+    "iphone 16 128GB Branco Seminovo R$ 3550",
+    "iphone 16 128GB Preto Seminovo R$ 3550",
+    "iphone 16 pro 128GB Titânio Branco Seminovo R$ 3900",
+    "iphone 16 pro 128GB Titânio Preto Seminovo R$ 3900",
+    "iphone 16 pro max 256GB Titânio Preto Seminovo R$ 4800",
+    "iphone 16 pro max 256GB Laranja Seminovo R$ 4800",
+    "iphone 16 pro max 256GB Titânio Branco Seminovo R$ 4800",
+    "iphone 16 pro max 256GB Grafite Seminovo R$ 4800",
+    "iphone 14 plus 128GB Preto Seminovo R$ 1700"
+    ].join('\n');
+    const jaTem=Object.values(estado.lojas||{}).some(e=>/jnb/i.test(e.store||''));
+    if(!jaTem){
+      estado.lojas['JNB']={ store:'JNB CELULARES', contact:'', text:JNB_TEXTO, at:Date.now(), grupo:'' };
+      salvarEstado(); dirty=true;
+      console.log('  🔧 JNB manual adicionada (60 iPhones seminovos, lista das 08:45)');
+    }
+    try{ fs.writeFileSync(MARCA_JNB,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração JNB manual falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO
@@ -393,6 +476,17 @@ function pareceLista(t){
   const promax=(t.match(/pro\s*max|\bpro\b|\bplus\b/gi)||[]).length;
   if(precos>=4) return marca || armaz>=3 || promax>=2;
   return marca && (armaz>=1 || promax>=1 || ehRelogio);   // poucos preços: exige marca E capacidade/pro — salvo relógio, que não tem GB
+}
+// Rede de segurança da IA (regra do Walter, 10/12/2026): quando o pareceLista
+// descarta uma mensagem, a IA ainda tem chance de resgatá-la. Só aciona quando
+// a mensagem tem cara de lista (3+ preços válidos + marca/produto) — conversa
+// solta continua sendo ignorada em silêncio, sem gastar chamada de IA.
+function pareceListaSuspeita(t){
+  const nums=[...t.matchAll(/(?:R\$|💰|💸|💵|💲)\s*[:：]?\s*\*?\s*(\d[\d.,]*)|(\d[\d.,]*)\s*\*?\s*(?:💸|💵|💲|💰|R\$)|(?<![\d.,\/])(\d{4,5})(?![\d.,])/g)]
+    .map(mm=>{ let s=(mm[1]||mm[2]||mm[3]||'').replace(/[^\d.,]/g,'').replace(/[.,]\d{2}$/,'').replace(/[.,]/g,''); return parseInt(s,10)||0; })
+    .filter(n=>n>=300 && n<=60000);
+  if(nums.length<3) return false;
+  return /\b(iphone|ipad|macbook|airpods|apple\s*watch|garmin|watch|rel[oó]gio|xiaomi|redmi|samsung|galaxy|motorola|poco|realme)\b/i.test(t);
 }
 function textoDaMensagem(m){ const msg=m.message||{};
   return msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || ''; }
@@ -895,7 +989,15 @@ async function main(){
       if(!jid.endsWith('@g.us')) continue;
       if(grupoDestinoJid && jid===grupoDestinoJid) continue;   // grupo destino não é fonte
       const texto=textoDaMensagem(m);
-      if(!texto || !pareceLista(texto)) continue;
+      if(!texto) continue;
+      // Rede de segurança da IA: se o pareceLista descartar, mas a mensagem tem
+      // cara de lista (3+ preços + marca/produto), a IA confere antes de sumir.
+      let suspeita=false;
+      if(!pareceLista(texto)){
+        if(!pareceListaSuspeita(texto)) continue;   // conversa solta: ignora em silêncio
+        suspeita=true;
+        console.log(`  🔍 pareceLista recusou, mas a IA vai conferir (suspeita de lista de "${nome||''}").`);
+      }
       const gn=(await grupoNome(jid)).toLowerCase();
       if(normNome(gn).includes(normNome(GRUPO_DESTINO_NOME))) continue;   // grupo destino não é fonte
       if(GRUPOS_ALVO.length){
@@ -936,6 +1038,13 @@ async function main(){
         try{ textoFinal=await tentarReforcoIA(texto, textoMesclado, nomeFinal, contatoFinal, INSTRUCOES_IA, GEMINI_KEY); }
         catch(e){ console.log('  ⚠️ reforço de IA falhou:', e.message); }
         finally{ ocupado=false; }
+      }
+      // Se veio pela rede de segurança (pareceLista recusou), só guarda se virou
+      // registro de verdade (parser ou IA achou produto). Senão, descarta.
+      if(suspeita){
+        let nRec=0;
+        try{ nRec=parseLoja(textoFinal, nomeFinal, contatoFinal).length; }catch{}
+        if(!nRec){ console.log('  ↩️ IA conferiu e não era lista — descartado.'); continue; }
       }
       estado.lojas[chave]={ store:nomeFinal, contact: contatoFinal, text:textoFinal, at:Date.now(), grupo: jid };
       salvarEstado(); dirty=true; checarMudancaPreco();

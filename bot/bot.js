@@ -382,12 +382,15 @@ function pareceLista(t){
   const nums=[...t.matchAll(/(?:R\$|💰|💸|💵|💲)\s*[:：]?\s*\*?\s*(\d[\d.,]*)|(\d[\d.,]*)\s*\*?\s*(?:💸|💵|💲|💰|R\$)|(?<![\d.,\/])(\d{4,5})(?![\d.,])/g)]
     .map(mm=>{ let s=(mm[1]||mm[2]||mm[3]||'').replace(/[^\d.,]/g,'').replace(/[.,]\d{2}$/,'').replace(/[.,]/g,''); return parseInt(s,10)||0; });
   if(!nums.some(n=>n>=300 && n<=60000)) return false;
-  // tem que ser claramente uma lista de CELULAR
-  const marca=/\b(iphone|redmi|poco|realme|galaxy|samsung|xiaomi|hotwav|motorola|macbook|ipad|airpods|apple\s*watch|kingkong|cubot|cpo|swap|lacrad|seminovo)\b/i.test(t);
+  // tem que ser claramente uma lista de CELULAR, TABLET, APPLE ou RELÓGIO
+  // (escopo do Walter, 10/12/2026). Relógio não tem GB nem "pro/plus", então
+  // uma lista só de relógio (ex.: Garmin) precisa passar só pela marca.
+  const marca=/\b(iphone|redmi|poco|realme|galaxy|samsung|xiaomi|hotwav|motorola|macbook|ipad|airpods|apple\s*watch|garmin|watch|rel[oó]gio|kingkong|cubot|cpo|swap|lacrad|seminovo)\b/i.test(t);
+  const ehRelogio=/\b(garmin|apple\s*watch|watch|rel[oó]gio)\b/i.test(t);
   const armaz=(t.match(/\b(32|64|128|256|512)\s*gb\b|\b1\s*tb\b/gi)||[]).length;
   const promax=(t.match(/pro\s*max|\bpro\b|\bplus\b/gi)||[]).length;
   if(precos>=4) return marca || armaz>=3 || promax>=2;
-  return marca && (armaz>=1 || promax>=1);   // poucos preços: exige marca E capacidade/pro (evita conversa solta)
+  return marca && (armaz>=1 || promax>=1 || ehRelogio);   // poucos preços: exige marca E capacidade/pro — salvo relógio, que não tem GB
 }
 function textoDaMensagem(m){ const msg=m.message||{};
   return msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || ''; }

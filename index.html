@@ -742,7 +742,7 @@ function parseModel(line){
   else if(/\bvivo ?active\b|\bvivoctive\b/.test(low)) brand='garmin';   // "VIVOCTIVE 5" (fornecedor escreve sem A) é Garmin, mesmo sem a palavra GARMIN na linha
   else if(/\bmi\s*band\b/.test(low)) brand='xiaomi';   // "Mi band 9 active" é Xiaomi, mesmo sem a palavra XIAOMI na linha
   else if(/\bwatch\s+[456]\b/.test(low) && !/series|ultra|\bse\b|apple/.test(low)) brand='xiaomi';   // "Watch 5 active" é Xiaomi Watch; Apple Watch vem como "Apple Watch"/"Series"/"Ultra"/"SE"
-  else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
+  else if(/\bwatch\s+(s\d+|series|ultra|se\b)/.test(low)) brand='apple watch';   // "Watch S10/S11/Series/Ultra/SE" sem a palavra Apple (ex.: linha mesclada "watch s10 46mm") é Apple Watch
   else { for(const b of BRANDS){ if(low.includes(b.trim())){ brand=b.trim().split(' ')[0]; break; } } }
   if(brand==null){ const m=c.match(IPHONE_HEAD);
     // "14\"" no início é tela (MacBook/iPad), não iPhone 14: o "14" é a medida
@@ -762,6 +762,9 @@ function parseModel(line){
     else if(/\boura\b|anel\s*inteligente/.test(low)) brand='oura';   // "ANEL INTELIGENTE OURA RING 5 TAM 9/10"
   }
   if(brand==null) return null;
+  // Normalização de marca (uma só marca por família, pra não fragmentar o site):
+  if(brand==='moto') brand='motorola'; // "Moto G06" = "Motorola G06"
+  if(brand==='apple' && /\bwatch\b/.test(low)) brand='apple watch'; // "Watch S12" = "Apple Watch" (caso venha do BRANDS)
   let {storage, ram}=parseSpecs(line);
   // MacBook / iMac / iPad: um único "16GB"/"24GB" é RAM, não armazenamento
   if(!ram && storage && ['macbook','imac','ipad'].includes(brand)){

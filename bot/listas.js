@@ -22,7 +22,7 @@ function parsePrice(raw){
     if(after.length===3) s=s.replace(/,/g,''); else s=s.replace(',','.');
   } else if(hasD){ const after=s.slice(s.lastIndexOf('.')+1);
     if(after.length===3) s=s.replace(/\./g,''); }
-  const v=parseFloat(s); if(isNaN(v)||v<80||v>60000) return null; return v;
+  const v=parseFloat(s); if(isNaN(v)||v<20||v>60000) return null; return v;   // piso 20 (não 80): acessório real custa R$35 (fonte) / R$60 (cabo) — o piso de 80 só fazia sentido quando só havia aparelho. A validação já aceita R$20+ pra acessório.
 }
 // Preço de um match de PRICE_PATS: a loja escreve a quantidade "(1)"/"(2)" depois do
 // preço, mas às vezes some o "(": "💰41501)" = R$ 4.150 + 1 un., "💰14.5501)" = R$ 14.550 + 1 un.
@@ -52,7 +52,11 @@ function firstPricePos(line){
     while((m=pat.exec(line))){ if(precoDoMatch(m, line, pi)!=null) best=(best==null)?m.index:Math.min(best,m.index); } }
   return best;
 }
-function clean(line){ return line.replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
+// Translitera acentos ANTES de trocar não-alfanuméricos por espaço: "indonésia"
+// vira "indonesia" (palavra inteira), "índigo" vira "indigo", "3ª" vira "3a".
+// Sem isso o [^0-9a-z ] do cleanName quebra a palavra ("indon sia", "ndigo",
+// "3 gera o"). Os regexes que usam [a-z] passam a casar a forma sem acento.
+function clean(line){ return line.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ª/g,'a').replace(/º/g,'o').replace(/[^0-9A-Za-zÀ-ÿ /+\-.]/gu,' '); }
 const RAM_VALUES=[2,3,4,6,8,12,16,24,32,36,48,64];
 const STORAGE_VALUES=[32,64,128,256,512,1024,2048];
 function parseSpecs(text){
@@ -77,6 +81,15 @@ function parseSpecs(text){
       storage=other ? (other.v+other.u) : null;
     } else if(gbs.length>=2 && RAM_VALUES.includes(gbs[0].v) && !STORAGE_VALUES.includes(gbs[0].v) && STORAGE_VALUES.includes(gbs[1].v)){
       ram=gbs[0].v+'GB'; storage=gbs[1].v+gbs[1].u;
+    } else if(gbs.length>=2){
+      // "512GB ... 16GB" (MacBook): armazenamento primeiro, RAM depois.
+      // Um valor só-RAM (8/12/16/24/32/36, que não é armazenamento) e um
+      // só-armazenamento (128/256/512/1024/2048, que não é RAM) se distinguem
+      // sozinhos, em qualquer ordem — cobre os dois sentidos.
+      const soRam=gbs.find(g=>RAM_VALUES.includes(g.v) && !STORAGE_VALUES.includes(g.v));
+      const soStor=gbs.find(g=>STORAGE_VALUES.includes(g.v) && !RAM_VALUES.includes(g.v));
+      if(soRam && soStor){ ram=soRam.v+'GB'; storage=soStor.v+soStor.u; }
+      else storage=gbs[0].v+gbs[0].u;
     } else {
       storage=gbs[0].v+gbs[0].u;
     }
@@ -110,16 +123,16 @@ function temTelaOuRam(line){
 }
 function ehIphoneHeader(h){ return h && /iphone/i.test(h.name||''); }
 const COLORS=['night sky','nigh sky','nightsky','sky teal','space grey','space gray','spacegray','spacegrey','space black','spaceblack','jet black','jetblack','light gold','lightgold',
-  'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','prata',
+  'branco','preto','azul','verde','roxo','rosa','rose','pink','gold','dourado','silver','sulver','prata',
   'natural','bordo','burgundy','burgandy','vinho','glacial','glacier','desert','amarelo','laranja','lilas','lilás',
   'vermelho','star','lavender','lavanda','marrom','titanio','titânio','titanium','titan',
-  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','clacier','cosmic','cósmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
-  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial','meia noite','bord','estelar'];
+  'midnight','midnght','starlight','starliht','starlght','bronze','black','white','blue','green','teal','sage','ultramarine','sky','indigo','citrus','cítrus','citrico','citríco','clacier','cosmic','cósmico','cosmico','intenso','névoa','nevoa','sálvia','salvia','ultramarino','acinzentado','bordô','prateado','noturno','nuvem','céu','ceu','pálido','palido','titânio','titanio','deserto','estrela','blush','purple','orange','brown','violet','violeta','bege','beige',
+  'cinza','grafite','skyblue','grey','gray','dark','light','claro','escuro','deep','matte','fosco','mate','teal','espacial','meia noite','bord','estelar','stealth'];
 const NOISE=['grade a','grade ab','grade b','asis','assis','cpo','swap','lacrado','lacrados','seminovo','seminovos','vitrine','vitrin',
   'semi novo','semi novos','ll/a','ll a','relogio','relógio','global','indiano','americano','dubai','esim','anatel',
   'wi fi','wifi','a++','ab+','a+','b+','nao ativado','não ativado','as is','as-is','com chip','chip fisico',
   'chip físico','1 virtual','1chip','consulta','as cores','às cores','pra cima','com msg','com mensagem',
-  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha','apple','com','sem','numerico','numérico','touch id','para','caixa aberta','e'];
+  'wi-fi','chip virtual','virtual','inch','polegada','polegadas','linha','apple','com','sem','numerico','numérico','touch id','para','caixa aberta','e','geração','geracao','garantia','anel inteligente','brushed','cancelamento de ruido','cancelamento de ruído','ruido','ruído'];
 /* ---------- VARIANTES (HN / E-Sim / LL/A / J/P): são uma categoria, não um modelo ----------
    "iPhone 16 HN", "iPhone 16 E Sim Chip" e "iPhone 16" são o MESMO aparelho:
    a variante sai do nome, vira o campo `variant` da oferta e os grupos se fundem.
@@ -143,6 +156,26 @@ function cleanName(text){
   let n=clean(t).toLowerCase();
   n=n.replace(/\s+/g,' '); // clean() vira emoji/*/etc em espaço — sem isso 'iphone   16' quebra o lookbehind do RAM
   n=n.replace(/\b\d+\s*cpu\b/g,' ').replace(/\bcpu\b/g,' ');
+  // Código de modelo Apple (A3449, A3404) — só dentro de especificação entre
+  // parênteses/barras ("(A3449/10C CPU/...)"). Fora disso é o modelo do
+  // produto ("TECLADO A2520", "MOUSE A3204") e fica no nome.
+  n=n.replace(/(?<=[\(\/])a\d{4}\b|\ba\d{4}(?=[\/\)])/g,' ');
+  // GPU e "10C"/"6C" (nº de núcleos) — só quando seguido de CPU/GPU, barra,
+  // fecha-parênteses ou fim (senão come modelo "15C": "redmi 15c" → "redmi").
+  n=n.replace(/\bgpu\b/g,' ').replace(/\b\d{1,2}c(?=\s*(?:cpu|gpu|\/|\)|\s*$))/g,' ');
+  // Polegadas coladas ("15inch", "13inch") — o removedor de tamanho só apaga o
+  // número solto; o token inteiro sai aqui.
+  n=n.replace(/\b\d+(?:[.,]\d+)?\s*(?:inch|polegadas?|pol\.?)\b/g,' ');
+  // "1 pack" (unidade avulsa) — "4 pack" fica, como já é.
+  n=n.replace(/\b1\s*pack\b/g,' ');
+  // Duração ("1 hora", "2 horas") — especificação, não nome (ex.: "Fonte 20W (1 Hora)").
+  n=n.replace(/\b\d+\s*horas?\b/g,' ');
+  // "garantia 1 ano" / "garantia 2 anos" — informação de garantia, não do nome.
+  n=n.replace(/\bgarantia\s+\d+\s*anos?\b/g,' ');
+  // Ordinal da geração ("3ª geração" → "3a geracao" depois da transliteração).
+  // O "N" só some quando já está no nome ("airpods 3 3a geracao" → "airpods 3");
+  // quando ele É o modelo ("ipad 11a geracao" → "ipad 11"), o número fica.
+  n=n.replace(/\b(\d+)\s*a\s*geracao\b/g,(m0,num,off,str)=>new RegExp('\\b'+num+'\\b').test(str.slice(0,off))?' ':' '+num+' ');
   const _sz=parseSize(text);
   if(_sz) n=n.replace(new RegExp('\\b'+esc(_sz.replace('"',''))+'\\b'),' ');
   n=n.replace(/\b\d{1,2}\s*\/\s*\d{2,4}\s*gb?\b/g,' ');
@@ -151,7 +184,7 @@ function cleanName(text){
   n=n.replace(/\b\d{1,2}\s*\+\s*\d{2,4}\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\s*gb?\b/g,' ');
   n=n.replace(/\b\d{1,2}\s*\\\s*\d{2,4}\b/g,' ');
-  n=n.replace(/(?<!iphone\s)\b(2|3|4|6|8|12|16|24|32|36|48|64)\s+(32|64|128|256|512|1024|2048)\s*gb?\b/g,' ');
+  n=n.replace(/(?<!iphone\s)(?<!pad\s)\b(2|3|4|6|8|12|16|24|32|36|48|64)\s+(32|64|128|256|512|1024|2048)\s*gb?\b/g,' ');
   n=n.replace(/\d+\s*gb\s*ram/g,' ');
   n=n.replace(/\b\d{1,2}\s*ram\b/g,' ');
   n=n.replace(/\bram\s*\d{1,2}\s*gb?\b/g,' ');
@@ -201,13 +234,44 @@ function canonicalName(name, brand){
   }
   n=n.replace(/\bwatch(\d{1,2})\b/g,' watch $1 ');
   if(brand==='macbook') n=n.replace(/\bmac\s*neo\b/g,' macbook neo ');
+  if(brand==='airtag') n=n.replace(/\bair\s*tag\b/g,' airtag ');
+  if(brand==='fonte') n=n.replace(/\bfontes\b/g,' fonte ');
   return n.replace(/\s+/g,' ').trim();
 }
 const IPHONE_HEAD=/^\s*(1[1-8])\s?(e\b|pro max|pro|plus|mini|pm|pmx)?/i;
 const BRANDS=['iphone','ipad','macbook','airpods','apple watch','apple pencil','airtag',
   'redmi','poco','realme','hotwav','xiaomi','galaxy','samsung','motorola','moto ','garmin',
   'kingkong','king kong','cubot','doogee','oukitel','ulefone','blackview','oscal','fossibot','nothing phone'];
+/* ---------- RELÓGIO (Apple Watch) ----------
+   "SERIE ULTRA 4 49MM", "SERIE S12 42MM", "Watch S10 46mm" — o nome vem como
+   "SERIE ..." sem a palavra "watch", então o parseModel comum não casa.
+   Série antes de "SE": "SERIE S12" casa o regex de "se" ("se" de "serie") e
+   viraria "se" — por isso a série numerada é testada antes do SE. */
+const WATCH_SIZE=/\b(38|40|41|42|43|44|45|46|49)\s?mm\b/;
+function parseWatch(line){
+  const low=String(line).toLowerCase();
+  // Linha com "watch" já é tratada pelo parseModel comum, que preserva o nome
+  // completo ("watch s10 46mm aluminium" vs "watch s10 46mm m l" são variantes
+  // distintas — normalizar as duas pra "series 10 46mm" as fundiria num só).
+  // O parseWatch só entra pra "SERIE ..." sem a palavra watch, que o comum perde.
+  if(/\bwatch\b/.test(low)) return null;
+  const hasSize = WATCH_SIZE.test(low) || /\b(38|40|41|42|43|44|45|46|49)\b/.test(low);
+  const isWatch = /apple\s?watch|\bwatch\b/.test(low)
+    || (/\bserie[s]?\b/.test(low) && hasSize)
+    || (hasSize && /\bse\b|ultra|gps|pulseira|celular|milan|nike|hermes/.test(low));
+  if(!isWatch) return null;
+  const mm=(low.match(WATCH_SIZE)||low.match(/\b(38|40|41|42|43|44|45|46|49)\b/)||[])[1];
+  let serie='';
+  if(/ultra/.test(low)){ const u=low.match(/ultra\s*(\d)?/); serie='ultra'+(u&&u[1]?(' '+u[1]):''); }
+  else { const sx=low.match(/serie[s]?\s*s?(\d{1,2})/)||low.match(/(?:^|\s)s(\d{1,2})\b/); if(sx&&sx[1]) serie='series '+sx[1]; }
+  if(!serie && /\bse\b/.test(low)){ const x=low.match(/\bse\s*(\d)?\b/); serie='se'+(x&&x[1]?(' '+x[1]):''); }
+  if(!serie && !mm) return null;
+  const nm=('apple watch '+serie+(mm?(' '+mm+'mm'):'')).replace(/\s+/g,' ').trim();
+  return {brand:'apple watch', name:nm, storage:null, ram:null, size:null, variant:null, wsize:mm?mm+'mm':null};
+}
 function parseModel(line){
+  const w=parseWatch(line);
+  if(w) return w;
   const low=line.toLowerCase(); let c=clean(line).trim(); let brand=null;
   if(/mac\s?book/.test(low)) brand='macbook';
   else if(/mac\s*neo/.test(low)) brand='macbook';
@@ -233,6 +297,15 @@ function parseModel(line){
     const comecaComTela=/^\s*\d{1,2}\s*(?:''|"|\u2033|\u201d|\u201c|pol\.?|polegadas?|inch)/i.test(line);
     if(m && !comecaComTela && /^\s*1[1-8](?![a-df-z])/i.test(c) && (low.includes('gb')||low.includes('tb')||low.includes('tera')||
        /\b(32|64|128|256|512|1024)\b/.test(c) || /^\s*1[1-8]\s+\d/.test(c))){ brand='iphone'; } }
+  // Acessórios que só valem quando NENHUMA marca casou — senão "REDMI 15 4G
+  // FONTE" viraria marca 'fonte' e "IPHONE ... DOURADO" viraria 'oura'
+  // ("dourado" contém "oura"). Só chegam aqui linhas sem marca conhecida.
+  if(brand==null){
+    if(/\bfonte\b/.test(low)) brand='fonte';   // "Fonte Original Apple" (carregador) — acessório com preço próprio
+    else if(/\bcabo\b/.test(low)) brand='cabo';     // "Cabo original" — acessório com preço próprio
+    else if(/air\s*tag/.test(low)) brand='airtag';  // "AIR TAG 2 GERAÇÃO" (com espaço) — BRANDS só tem 'airtag'
+    else if(/\boura\b|anel\s*inteligente/.test(low)) brand='oura';   // "ANEL INTELIGENTE OURA RING 5 TAM 9/10"
+  }
   if(brand==null) return null;
   let {storage, ram}=parseSpecs(line);
   if(!ram && storage && ['macbook','imac','ipad'].includes(brand)){
@@ -281,16 +354,16 @@ function isSectionCond(line){
 function sectionBrandOf(line){ const l=line.toLowerCase(); if(/macbooks?/.test(l)) return 'macbook'; if(/ipads?/.test(l)) return 'ipad'; if(/apple\s*watch|\bwatch\b/.test(l)) return 'watch'; if(/iphones?/.test(l)) return 'iphone'; return 'iphone'; }
 const COLOR_MAP=[
   [/night\s*sky|nigh\s*sky/,'Preto'],[/space\s*gr[ae]y|grafite|graphite|cinza|\bgr[ae]y\b/,'Grafite'],
-  [/teal|\bsage\b/,'Verde'],[/ultramarine/,'Azul'],[/indigo|\u00edndigo/,'Azul'],[/citrus|c\u00edtrus/,'Amarelo'],
+  [/teal|\bsage\b/,'Verde'],[/ultramarine/,'Azul'],[/indigo|\u00edndigo/,'Azul'],[/citrus|c\u00edtrus|citrico|citr\u00edco/,'Amarelo'],
   [/clacier/,'Glacial'],[/\bsky\b/,'Azul'],
   [/light\s*gold|dourado|\bgold\b/,'Dourado'],[/lil[aá]s|lavanda|lavender/,'Lilás'],
   [/burgundy|burgandy|bordo|vinho|cherry|bord[oô]/,'Bordô'],[/glacial|glacier/,'Glacial'],
   [/desert/,'Desert'],[/natural/,'Natural'],[/titan|tit[aâ]nio/,'Titânio'],
-  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/silver|prata/,'Prata'],
+  [/branco|white|starl?ight|star\s*white|\bstar\b/,'Branco'],[/sulver|silver|prata|prateado/,'Prata'],
   [/midnight|midnght|\bpreto\b|\bblack\b/,'Preto'],[/azul|\bblue\b/,'Azul'],
   [/verde|green/,'Verde'],[/roxo|purple/,'Roxo'],[/rosa|\brose\b|pink/,'Rosa'],
   [/amarelo|yellow/,'Amarelo'],[/laranja|orange/,'Laranja'],[/vermelho|\bred\b/,'Vermelho'],[/bronze/,'Bronze'],
-  [/\bbege\b|beige/,'Bege']
+  [/\bbege\b|beige/,'Bege'],[/stealth/,'Stealth']
 ];
 // Emoji de cor vira cor em português (ex.: "💙 💰8.900" = Azul, "⚫️10450" = Preto).
 const EMOJI_COLORS=[
@@ -432,10 +505,17 @@ function officialColor(line, modelName){
   }
   // MacBook Air / Pro / Neo
   if(/macbook neo/.test(m)){
-    if(has(/citrus|c\u00edtrus/)) return 'Cítrus';
+    if(has(/citrus|c\u00edtrus|citrico|citr\u00edco/)) return 'Cítrus';
     if(has(/\bblush\b/)) return 'Blush';
     if(has(/indigo|\u00edndigo/)) return 'Índigo';
-    if(has(/silver|prata/)) return 'Prateado';
+    if(has(/sulver|silver|prata|prateado/)) return 'Prateado';
+    return null;
+  }
+  // Oura Ring: Brushed Silver (Prateado), Stealth, Preto
+  if(/oura/.test(m)){
+    if(has(/brushed\s*silver|sulver|silver|prata|prateado/)) return 'Prateado';
+    if(has(/stealth/)) return 'Stealth';
+    if(has(/\bblack\b|\bpreto\b/)) return 'Preto';
     return null;
   }
   if(/macbook air/.test(m)){
@@ -529,7 +609,7 @@ function soContinuacao(line){
   t=t.replace(/\b\d{1,2}\s*ram\b/g,' ').replace(/\bram\b/g,' ');
   t=t.replace(/\b(16|32|64|128|256|512|1024)\s*g?\b/g,' ');
   t=t.replace(/bateria|anatel|e?sim|assis|as ?is|\bnovo\b|lacrad\w*|ativad[oa]|seminovo\w*|\bcpo\b|\bswap\b|vitrin\w*|usado|caixa\s*aberta/g,' ');
-  for(const c of COLORS) t=t.replace(new RegExp(esc(c),'g'),' ');
+  for(const c of COLORS) t=t.replace(new RegExp('(?<![a-z0-9ç-ÿ])'+esc(c)+'(?![a-z0-9ç-ÿ])','g'),' ');   // cor só como palavra inteira: "teal" não pode comer o "teal" de "stealth"
   t=t.replace(/\bcaixa\s*aberta\b/g,' ').replace(/\bcaixa\b/g,' ').replace(/\baberta\b/g,' ');
   const tokens=t.replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(tk=>tk.length>1);
   return !tokens.some(tok=>/[a-z]/.test(tok));
@@ -559,7 +639,7 @@ function validarRegistros(records){
     // Correção de typo do fornecedor (autorizada pelo Walter 08/12): Vivoactive 5 Branco
     // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.
     if(/vivo ?active|vivoctive/.test(nome) && /\b5\b/.test(nome) && r.color==='Branco' && r.price===100) r.price=1100;
-    const ehAcessorio=/\bcabo\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
+    const ehAcessorio=/\bcabo\b|\bfonte\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
     // "watch" só é aparelho (mín. R$300) se for Apple Watch; Xiaomi Watch é mais barato (R$250+), usa o mínimo de acessório
     const ehAparelho=(/iphone|ipad|macbook/.test(nome) || (/watch/.test(nome) && !/xiaomi/.test(nome))) && !ehAcessorio;
     const precoMin=ehAparelho?300:20;
@@ -646,7 +726,7 @@ function parseLoja(text, store, contact){
       if(m3) prices=[+m3[1]];
     }
     const novoProduto = line.includes('♻') ||
-      /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b/i.test(line);
+      /\b\d{2}\s?mm\b|\binch\b|polegada|apple\s?watch|smartwatch|\bwatch\b|air\s?pods?|\bserie\s+(se|ultra)\b|carregad|pulseira|\bfones?\b|fonte|\bcabo\b/i.test(line);
     if(novoProduto && !model){
       // linha de especificação do modelo atual (ex.: "(13 polegadas/16ram)"): não é produto novo,
       // é a RAM/tela do MacBook/iPad da linha anterior — junta no header em vez de zerar.
@@ -950,7 +1030,9 @@ export { parseLoja, brl, formatarFone, serializarRegistro, validarRegistros };
 function tipoOutro(r){
   if(r.brand==='ipad') return 'iPad';
   if(r.brand==='macbook') return 'MacBook';
+  if(r.brand==='apple watch') return 'Apple Watch';
   if(String(r.name||'').startsWith('watch')) return 'Apple Watch';
+  if(String(r.name||'').startsWith('apple watch')) return 'Apple Watch';
   return null;
 }
 function gruposOutros(lojas){

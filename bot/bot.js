@@ -917,7 +917,9 @@ async function main(){
       // MESCLA (não substitui): a lista nova atualiza os preços e soma os produtos
       // novos, mas os produtos da lista antiga que não aparecem na nova CONTINUAM.
       // Nada some — regra do Walter (09/12/2026).
-      const contatoFinal=tel?('+'+tel):(antigo?.contact||'');
+      // Número que já existe NÃO muda sozinho: só o Walter muda (regra 09/12/2026).
+      // O número do postador só vira o oficial quando a loja ainda não tem número.
+      const contatoFinal=antigo?.contact || (tel?('+'+tel):'');
       const textoMesclado=antigo ? mesclarListas(antigo.text, texto, nomeFinal, contatoFinal) : texto;
       // IA (Lite) confere TODA lista nova: compara com o parser e corrige
       // preço/condição quando discordam, e soma o que o parser perdeu.

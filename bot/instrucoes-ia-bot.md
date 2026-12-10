@@ -319,7 +319,18 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   armazenamento: celular e tablet sempre têm GB; perfume, robô, Oura, fonte e
   cabo NÃO têm. Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`,
   `"ROBO XIAOMI S40"`) também estão FORA — não são celular, tablet, Apple nem
-  relógio. **Relógio FICA (qualquer marca):** Garmin (Forerunner, Fenix, Venu,
+  relógio.
+  **Linha de perfume se reconhece na hora e se pula inteira** (não vira
+  produto, nem cabeçalho, nem continuação de preço): a linha traz gênero
+  (`Unissex`/`Masculino`/`Feminino`, com os erros de digitação e as grafias
+  FR/ES que o fornecedor usa — `Unisxe`, `Maculino`, `Femino`, `Femenino`,
+  `Femme`, `Homme`), `selo Anvisa`, `EDT`/`EDP`, `ml` (`100ml`, `30 ml`),
+  `Oud`, `Risala` ou a palavra `perfume`/`decante`. Ex.: `"Honor Ciel Elite
+  Risala - R$ 145 Unissex"`, `"Galaxy Sport -R$ 130 Masculino"`,
+  `"Bade'e Al Oud Honor & Glory - R$ 155 Unissex"` — pule a linha toda. Só
+  NÃO pule se a linha trouxer indício de aparelho (GB/TB ou
+  iphone/ipad/macbook/watch) — ex.: relógio com pulseira "feminina" continua
+  sendo relógio. **Relógio FICA (qualquer marca):** Garmin (Forerunner, Fenix, Venu,
   Vivoactive, Instinct), Apple Watch, Xiaomi Watch, Galaxy Watch — vale a marca
   `garmin`/`apple watch`, o nome com "watch", ou o tamanho em mm (38–49mm).
   **Oura Ring NÃO é relógio** — continua FORA. Apple sem armazenamento vale

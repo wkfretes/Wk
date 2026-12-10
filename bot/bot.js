@@ -436,6 +436,135 @@ try{
 }catch(err){ console.log('  ⚠️ migração JNB manual falhou:', err.message); }
 // ------------------------------------------------------
 
+
+// ---------- MCSP MANUAL (lista de 10/12/2026 ~09:35, adicionada à mão) ----------
+// A mcsp postou e o bot não capturou (mensagem não chegou ao bot — ver log).
+// Lista adicionada manualmente ao Supabase/GitHub; esta migração garante que o
+// bot não a apague na próxima publicação. A mcsp NÃO está em contatos.json
+// (sem telefone oficial); quando ela repostar, o bot cria a entrada real e a
+// manual pode duplicar — remover então. Chave 'MCSP' é provisória.
+try{
+  const MARCA_MCSP=path.join(__dirname,'.fix-mcsp-manual-20261210');
+  if(!fs.existsSync(MARCA_MCSP)){
+    const MCSP_TEXTO=[
+    "iphone 18 pro max 256GB Bordô Lacrado R$ 8800",
+    "iphone 18 pro max 256GB Glacial Lacrado R$ 8600",
+    "iphone 18 pro max 256GB Prateado Lacrado R$ 8700",
+    "iphone duo 256GB Branco-estrela Lacrado R$ 14100",
+    "iphone duo 256GB Céu Noturno Lacrado R$ 13950",
+    "iphone 17 pro max 512GB Laranja-cósmico Lacrado R$ 8200",
+    "iphone 17 pro max 512GB Azul-intenso Lacrado R$ 8500",
+    "iphone 17 pro max 256GB Laranja-cósmico Lacrado R$ 7350",
+    "iphone 16 pro max 256GB Titânio Branco CPO R$ 6500",
+    "iphone 16 pro max 256GB Titânio Preto CPO R$ 6500",
+    "iphone 15 128GB Rosa Lacrado R$ 3700",
+    "iphone 15 256GB Rosa Lacrado R$ 4150",
+    "iphone 15 pro 128GB Titânio Preto CPO R$ 4750",
+    "iphone 15 pro 128GB Titânio Branco CPO R$ 4750",
+    "iphone 15 pro 256GB Titânio Preto CPO R$ 5000",
+    "iphone 15 pro 256GB Titânio Branco CPO R$ 5000",
+    "iphone 13 128GB Preto CPO R$ 2890",
+    "iphone 13 128GB Preto CPO R$ 2700",
+    "iphone 13 128GB Grafite CPO R$ 2700",
+    "galaxy watch 8 Lacrado R$ 1200",
+    "galaxy watch 8 Lacrado R$ 1200",
+    "iphone 12 128GB Preto Seminovo R$ 1300",
+    "iphone 12 128GB Azul Seminovo R$ 1300",
+    "iphone 12 pro 256GB Dourado Seminovo R$ 1690",
+    "iphone 12 pro 256GB Azul Seminovo R$ 1690",
+    "iphone 12 pro 256GB Preto Seminovo R$ 1690",
+    "iphone 12 pro 256GB Branco Seminovo R$ 1690",
+    "iphone 12 pro max 128GB Azul Seminovo R$ 1880",
+    "iphone 12 pro max 128GB Preto Seminovo R$ 1880",
+    "iphone 12 pro max 256GB Azul Seminovo R$ 2200",
+    "iphone 12 pro max 256GB Preto Seminovo R$ 2200",
+    "iphone 13 128GB Preto Seminovo R$ 1550",
+    "iphone 13 128GB Vermelho Seminovo R$ 1550",
+    "iphone 13 128GB Azul Seminovo R$ 1550",
+    "iphone 13 128GB Verde Seminovo R$ 1550",
+    "iphone 13 pro 128GB Preto Seminovo R$ 2200",
+    "iphone 13 pro 128GB Azul Seminovo R$ 2200",
+    "iphone 13 pro 128GB Verde Seminovo R$ 2200",
+    "iphone 13 pro 256GB Azul Seminovo R$ 2300",
+    "iphone 13 pro 256GB Preto Seminovo R$ 2300",
+    "iphone 13 pro max 128GB Azul Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Dourado Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Preto Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Verde Seminovo R$ 2490",
+    "iphone 13 pro max 256GB Azul Seminovo R$ 2650",
+    "iphone 13 pro max 256GB Preto Seminovo R$ 2650",
+    "iphone 13 pro max 256GB Verde Seminovo R$ 2650",
+    "iphone 13 pro max 512GB Verde Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Azul Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Preto Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Dourado Seminovo R$ 2750",
+    "iphone 14 128GB Preto Seminovo R$ 1730",
+    "iphone 14 128GB Amarelo Seminovo R$ 1730",
+    "iphone 14 128GB Azul Seminovo R$ 1730",
+    "iphone 14 128GB Vermelho Seminovo R$ 1730",
+    "iphone 14 128GB Branco Seminovo R$ 1800",
+    "iphone 14 128GB Branco As-is R$ 1800",
+    "iphone 14 plus 128GB Roxo Seminovo R$ 1890",
+    "iphone 14 plus 128GB Azul Seminovo R$ 1890",
+    "iphone 14 plus 128GB Preto Seminovo R$ 1890",
+    "iphone 14 plus 128GB Vermelho Seminovo R$ 1890",
+    "iphone 14 plus 128GB Amarelo Seminovo R$ 1890",
+    "iphone 14 pro 128GB Roxo Seminovo R$ 2490",
+    "iphone 14 pro 128GB Preto Seminovo R$ 2490",
+    "iphone 14 pro 256GB Dourado Seminovo R$ 2600",
+    "iphone 14 pro 256GB Preto Seminovo R$ 2600",
+    "iphone 14 pro 256GB Roxo Seminovo R$ 2600",
+    "iphone 14 pro 256GB Branco Seminovo R$ 2600",
+    "iphone 14 pro 512GB Preto Seminovo R$ 2700",
+    "iphone 14 pro 512GB Branco Seminovo R$ 2700",
+    "iphone 14 pro 512GB Dourado Seminovo R$ 2700",
+    "iphone 14 pro 512GB Roxo Seminovo R$ 2700",
+    "iphone 14 pro max 128GB Preto Seminovo R$ 2850",
+    "iphone 14 pro max 128GB Roxo Seminovo R$ 2850",
+    "iphone 15 128GB Preto Seminovo R$ 2450",
+    "iphone 15 128GB Amarelo Seminovo R$ 2450",
+    "iphone 15 128GB Verde Seminovo R$ 2450",
+    "iphone 15 128GB Preto As-is R$ 2950",
+    "iphone 15 plus 128GB Preto Seminovo R$ 2700",
+    "iphone 15 pro 128GB Titânio Azul Seminovo R$ 3050",
+    "iphone 15 pro 128GB Titânio Preto Seminovo R$ 3050",
+    "iphone 15 pro 256GB Titânio Azul Seminovo R$ 3250",
+    "iphone 15 pro 256GB Titânio Preto Seminovo R$ 3250",
+    "iphone 15 pro max 256GB Titânio Azul Seminovo R$ 3650",
+    "iphone 15 pro max 256GB Titânio Preto Seminovo R$ 3650",
+    "iphone 15 pro max 512GB Titânio Preto Seminovo R$ 3880",
+    "iphone 16 pro 128GB Titânio Preto Seminovo R$ 3840",
+    "iphone 16 pro max 256GB Titânio Deserto Seminovo R$ 4600",
+    "iphone 17 pro 256GB Laranja-cósmico Seminovo R$ 6200",
+    "iphone 17 pro 256GB Laranja-cósmico As-is R$ 6200",
+    "kingkong mini 4 128GB 6GB RAM Preto Lacrado R$ 1090",
+    "kingkong es 128GB 6GB RAM Preto Lacrado R$ 920",
+    "kingkong es pro 64GB 6GB RAM Preto Lacrado R$ 799",
+    "kingkong dura 128GB 8GB RAM Preto Lacrado R$ 1250",
+    "kingkong dura 128GB 8GB RAM Verde Lacrado R$ 1250",
+    "kingkong e1 128GB 6GB RAM Preto Lacrado R$ 920",
+    "kingkong es3 256GB 6GB RAM Preto Lacrado R$ 1240",
+    "kingkong 256GB 12GB RAM Branco Lacrado R$ 1750",
+    "kingkong 256GB 12GB RAM Preto Lacrado R$ 1750",
+    "kingkong 256GB 16GB RAM Preto Lacrado R$ 1800",
+    "kingkong es5 128GB 12GB RAM Laranja Lacrado R$ 1250",
+    "kingkong es5 128GB 12GB RAM Amarelo Lacrado R$ 1250",
+    "kingkong es5 128GB 12GB RAM Grafite Lacrado R$ 1250",
+    "kingkong power 5 128GB 16GB RAM Preto Lacrado R$ 1350",
+    "kingkong x pro 256GB 12GB RAM Preto Lacrado R$ 1950",
+    "nothing phone 1 256GB 8GB RAM Preto Lacrado R$ 1200"
+    ].join('\n');
+    const jaTem=Object.values(estado.lojas||{}).some(e=>/mcsp/i.test(e.store||''));
+    if(!jaTem){
+      estado.lojas['MCSP']={ store:'MCSP', contact:'', text:MCSP_TEXTO, at:Date.now(), grupo:'' };
+      salvarEstado();
+      console.log('  🔧 MCSP manual adicionada (106 registros, lista de 10/12)');
+    }
+    try{ fs.writeFileSync(MARCA_MCSP,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração MCSP manual falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

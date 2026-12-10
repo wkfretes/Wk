@@ -320,6 +320,17 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
 - **Honor:** `"HONOR PLAY 20A"`, `"HONOR X7"` etc. são da marca Honor (não é
   Huawei nem Motorola). Se o nome não tiver "honor", acrescente o prefixo
   `honor`.
+- **Robôs/aspiradores Xiaomi — marca `"robo"` (aba "Robôs Xiaomi"):**
+  `"ASPIRADOR ROBOT VACUMM X10"`, `"ASPIRADOR VACUMM S20"`, `"ROBO XIAOMI S40"`
+  etc. são produtos separados, cada modelo com seu preço — NÃO junte tudo num
+  "aspiradora" genérico. Preserve o modelo no nome: `aspirador x10`,
+  `aspirador s20`, `aspirador s20 plus`, `aspirador x20 plus`, `aspirador h50 pro`,
+  `aspirador x20 max`, `robo s40`, `robo s40 pro`, `robo h40`, `robo h50`,
+  `robo h50 pro`. A voltagem (`220V`, `110V`, `BIVOLT`) NÃO faz parte do nome.
+  `"WIHTE"` é erro de digitação de WHITE e vira cor **Branco** (igual a
+  `"WHITE"` e `"BRANCO"`). O preço pode vir solto numa linha (`2030`) e a cor
+  na linha seguinte (`BRANCO`), ou junto com a cor (`WIHTE 1350`) — nos dois
+  casos o preço é daquele modelo e daquela cor.
 - Outras marcas que aparecem (Samsung, Oukitel etc.): leia o nome como está, sem
   forçar para Apple. Um "iphone" sem modelo com preço baixo pode ser outra marca
   (ex.: Oukitel) — descarte e registre em `problemas`.
@@ -540,4 +551,8 @@ para não fazer o trabalho do bot:
       acento (geração, indonésia, índigo) ficaram inteiras?
 - [ ] "MI 15/17" virou Xiaomi Mi (não grudou no produto anterior) e "HONOR" virou
       marca honor (não sumiu nem grudou no anterior)? "COM CAMERA LEICA" saiu
+      do nome?
+- [ ] Aspirador/robô: cada modelo virou um produto separado com marca "robo"
+      (aspirador x10/s20/s20 plus/x20 plus/h50 pro/x20 max, robo s40/s40 pro/h40/
+      h50/h50 pro)? "WIHTE" virou Branco e a voltagem (220V/110V/BIVOLT) saiu
       do nome?

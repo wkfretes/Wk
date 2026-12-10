@@ -13,7 +13,9 @@
 // - Se a IA falhar, estourar a cota, devolver JSON inválido ou não devolver
 //   nada válido, o bot segue só com o parser — nada quebra, nada some.
 // - Teto de 200 chamadas/dia (a cota grátis do Lite é 500/dia). Se a API der
-//   429 (cota esgotada), as chamadas param até o dia seguinte.
+//   429 (cota esgotada), as chamadas param até o dia seguinte. Se der 503
+//   (modelo sobrecarregado) ou erro de rede, tenta de novo até 3 vezes
+//   (espera 20s, depois 40s) — cada tentativa conta no teto.
 // - Sem gemini_api_key no config.json, ou sem instrucoes-ia-bot.md, a IA fica
 //   desligada e o bot trabalha só com o parser.
 
@@ -128,42 +130,63 @@ export function validarRespostaIA(json, store, contact) {
 
 // Chama a IA (Gemini Lite) e devolve os registros validados, ou null se falhar.
 // `endpoint` é opcional (só pra teste com servidor mock); o padrão é a API do Google.
+// RETRY (2026-12-10, pedido do Walter): a API devolve 503 quando o Lite está
+// com alta demanda — é temporário, e a segunda tentativa geralmente passa.
+// Então, em erro 5xx ou erro de rede/timeout, tenta de novo até 3 vezes,
+// esperando 20s e depois 40s. Cada tentativa conta no teto diário (200/dia)
+// e o retry para se o teto for atingido. 429 (cota) NÃO tenta de novo —
+// trava até amanhã, como antes. Erro 4xx (chave, requisição) também não.
+const TENTATIVAS_IA = 3;
+const ESPERA_RETRY_MS = [20000, 40000]; // espera antes da 2ª e da 3ª tentativa
+function dormir(ms) { return new Promise(r => setTimeout(r, ms)); }
+
 export async function chamarIA(instrucoes, textoLista, loja, apiKey, endpoint) {
   if (!instrucoes || !apiKey) return null;
-  if (!podeChamar()) { console.log('  🤖 IA: teto diário atingido, pulando.'); return null; }
   const prompt = instrucoes + '\n\n---\n\nLOJA: ' + loja + '\n\n' + textoLista;
-  let r;
-  try {
-    r = await fetch(endpoint || URL_IA, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 65536 } }),
-      signal: AbortSignal.timeout(TIMEOUT_IA_MS),
-    });
-    registrarChamada();
-  } catch (e) {
-    console.log('  🤖 IA: erro de rede/timeout:', e.message);
-    return null;
+  for (let tentativa = 1; tentativa <= TENTATIVAS_IA; tentativa++) {
+    if (!podeChamar()) { console.log('  🤖 IA: teto diário atingido, pulando.'); return null; }
+    let r;
+    try {
+      r = await fetch(endpoint || URL_IA, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 65536 } }),
+        signal: AbortSignal.timeout(TIMEOUT_IA_MS),
+      });
+      registrarChamada();
+    } catch (e) {
+      console.log(`  🤖 IA: erro de rede/timeout (tentativa ${tentativa}/${TENTATIVAS_IA}):`, e.message);
+      if (tentativa < TENTATIVAS_IA) { console.log(`  🤖 IA: tentando de novo em ${ESPERA_RETRY_MS[tentativa - 1] / 1000}s...`); await dormir(ESPERA_RETRY_MS[tentativa - 1]); continue; }
+      return null;
+    }
+    if (r.status === 429) { console.log('  🤖 IA: cota esgotada (429) — parando até amanhã.'); travarAteAmanha(); return null; }
+    if (r.status >= 500 && r.status <= 599) {
+      let detalhe = '';
+      try { detalhe = (await r.text()).slice(0, 200); } catch {}
+      console.log(`  🤖 IA: API recusou (HTTP ${r.status}) na tentativa ${tentativa}/${TENTATIVAS_IA}: ${detalhe}`);
+      if (tentativa < TENTATIVAS_IA) { console.log(`  🤖 IA: tentando de novo em ${ESPERA_RETRY_MS[tentativa - 1] / 1000}s...`); await dormir(ESPERA_RETRY_MS[tentativa - 1]); continue; }
+      return null;
+    }
+    if (!r.ok) {
+      let detalhe = '';
+      try { detalhe = (await r.text()).slice(0, 200); } catch {}
+      console.log(`  🤖 IA: API recusou (HTTP ${r.status}): ${detalhe}`);
+      return null;
+    }
+    try {
+      const j = await r.json();
+      const texto = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      if (!texto.trim()) { console.log('  🤖 IA: resposta vazia.'); return null; }
+      const json = extrairJson(texto);
+      const regs = validarRespostaIA(json, loja, '');
+      if (!regs.length) { console.log('  🤖 IA: nenhum registro válido na resposta.'); return null; }
+      return regs;
+    } catch (e) {
+      console.log('  🤖 IA: resposta inválida:', e.message);
+      return null;
+    }
   }
-  if (r.status === 429) { console.log('  🤖 IA: cota esgotada (429) — parando até amanhã.'); travarAteAmanha(); return null; }
-  if (!r.ok) {
-    let detalhe = '';
-    try { detalhe = (await r.text()).slice(0, 200); } catch {}
-    console.log(`  🤖 IA: API recusou (HTTP ${r.status}): ${detalhe}`);
-    return null;
-  }
-  try {
-    const j = await r.json();
-    const texto = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-    if (!texto.trim()) { console.log('  🤖 IA: resposta vazia.'); return null; }
-    const json = extrairJson(texto);
-    const regs = validarRespostaIA(json, loja, '');
-    if (!regs.length) { console.log('  🤖 IA: nenhum registro válido na resposta.'); return null; }
-    return regs;
-  } catch (e) {
-    console.log('  🤖 IA: resposta inválida:', e.message);
-    return null;
-  }
+  return null;
 }
 
 // IA confere TODA lista: lê o texto, compara com o parser e corrige. Devolve

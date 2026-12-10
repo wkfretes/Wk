@@ -404,6 +404,9 @@ para não fazer o trabalho do bot:
   `contatos.json` é só **fallback** — só quando o resolvedor não devolve nada —
   e nunca sobrescreve o número que o WhatsApp já entregou. Você NÃO precisa
   descobrir telefone e NÃO deve inventar nenhum.
+  **Número que já existe NÃO muda sozinho (regra do Walter, 09/12/2026):** se a
+  loja já tem um número, ele fica — o número do postador só vira o oficial
+  quando a loja ainda não tem número. Só o Walter muda um número que já existe.
 - **Mesma loja, nomes diferentes (não duplique lojas):**
   - Loja 0742 = **HM COMPANY** (entrada única, (11) 91151-4851)
   - Loja 9847 = **TOP ELETRÔNICOS** (dono Hassan)
@@ -566,3 +569,4 @@ para não fazer o trabalho do bot:
       do nome?
 - [ ] Mesmo grupo = uma loja só: duas pessoas postando no mesmo grupo não viraram
       duas lojas? O número oficial é o de quem postou (contatos.json só fallback)?
+      Loja que já tinha número manteve o número (só muda se o Walter falar)?

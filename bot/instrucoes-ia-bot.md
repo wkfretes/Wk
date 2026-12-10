@@ -398,23 +398,31 @@ para não fazer o trabalho do bot:
   preço que SOBE vira "ALTERAÇÃO DE PREÇO". O bot decide e envia — não é seu trabalho.
 - **Nunca mencionar entrega** nas listas ou ofertas. A empresa de entregas do Walter
   na 25 de Março é contexto, não mensagem de venda.
-- **Loja e telefone:** o bot já sabe quem mandou a lista e qual é o telefone, pelo
-  `contatos.json` (fonte definitiva) e `apelidos.json`. Você NÃO precisa descobrir
-  telefone e NÃO deve inventar nenhum.
+- **Loja e telefone:** o bot já sabe quem mandou a lista e qual é o telefone.
+  **O número oficial da loja é o de quem postou a lista** (regra do Walter,
+  09/12/2026): o bot usa o número do remetente resolvido do WhatsApp. O
+  `contatos.json` é só **fallback** — só quando o resolvedor não devolve nada —
+  e nunca sobrescreve o número que o WhatsApp já entregou. Você NÃO precisa
+  descobrir telefone e NÃO deve inventar nenhum.
 - **Mesma loja, nomes diferentes (não duplique lojas):**
   - Loja 0742 = **HM COMPANY** (entrada única, (11) 91151-4851)
   - Loja 9847 = **TOP ELETRÔNICOS** (dono Hassan)
   - Loja 1993 = **Link 2** = **PRO LINK**
   - Loja 4508 = **Point Cel** = **ALXP**
   - Kasssem manda seminovos (antes Loja 8245)
-  - Regra do Walter: "não duplica lojas mesmo que estão postadas em outro numero" e
-    "se ta saindo do mesmo grupo é uma loja só".
-- **Fornecedores que mandam listas (18 no total, segundo o Walter):** ABE CELL,
+  - **Mesmo grupo = uma loja só (regra do Walter, 09/12/2026):** se duas pessoas
+    postarem lista no mesmo grupo do WhatsApp, é a **mesma loja** — NÃO duplique.
+    O número de quem postou a lista é o número oficial da loja. Regra do Walter:
+    "não duplica lojas mesmo que estão postadas em outro numero" e "se ta saindo
+    do mesmo grupo é uma loja só".
+- **Fornecedores que mandam listas (20 no total, segundo o Walter):** ABE CELL,
   ALPHA, ALXP, Captain Cell, Cell Center, Cell ZONE, EMILIO SHOP (Thayssa), Gustavo,
-  HM COMPANY, HyH, IMAX EXPRESS, mcsp, Mega Cell, Prata Cell, Pro Phone, PRO LINK,
-  TM, TOP ELETRÔNICOS. A MF CELULARES também tem comunidade própria e manda listas
-  (a lista dela de 2026-12-08 se perdeu numa queda de luz e não voltou). A mcsp é a
-  18ª — postou em 2026-12-09 às 09:56 mas o bot não recebeu; só volta se ela repostar.
+  H3 Store, HM COMPANY, HyH, IMAX EXPRESS, JNB CELULAR, mcsp, Mega Cell, Prata Cell,
+  Pro Phone, PRO LINK, TM, TOP ELETRÔNICOS. A MF CELULARES também tem comunidade
+  própria e manda listas (a lista dela de 2026-12-08 se perdeu numa queda de luz e
+  não voltou). A mcsp é uma das 20 — postou em 2026-12-09 às 09:56 mas o bot não
+  recebeu; só volta se ela repostar. JNB CELULAR e H3 Store entraram em 2026-12-09
+  (primeira lista só no dia seguinte).
 - **O bot só lê mensagens na hora que chegam.** Listas durante queda de luz ou queda
   do bot se perdem e não voltam. Não invente lista que você não recebeu.
 - **O bot ignora as próprias mensagens** e o grupo "lista de transmissão" (destino
@@ -556,3 +564,5 @@ para não fazer o trabalho do bot:
       (aspirador x10/s20/s20 plus/x20 plus/h50 pro/x20 max, robo s40/s40 pro/h40/
       h50/h50 pro)? "WIHTE" virou Branco e a voltagem (220V/110V/BIVOLT) saiu
       do nome?
+- [ ] Mesmo grupo = uma loja só: duas pessoas postando no mesmo grupo não viraram
+      duas lojas? O número oficial é o de quem postou (contatos.json só fallback)?

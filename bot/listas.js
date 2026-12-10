@@ -320,8 +320,8 @@ function parseModel(line){
   }
   const nameSrc=(brand==='iphone' && !low.includes('iphone'))?('iPhone '+line):line;
   let name=canonicalName(cleanName(nameSrc), brand);
-  if(brand==='garmin' && name && !name.startsWith('garmin')) name='garmin '+name;
-  if(brand==='xiaomi' && name && !name.startsWith('xiaomi')) name='xiaomi '+name;
+  if(brand==='garmin' && name && !name.includes('garmin')) name='garmin '+name;
+  if(brand==='xiaomi' && name && !name.includes('xiaomi')) name='xiaomi '+name;
   if(!name) return null;
   if(name.split(' ').length>5) return null;
   if(/\d{5,}/.test(name)) return null;   // número de telefone não é modelo (ex.: "iphone 11 98765")

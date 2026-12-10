@@ -655,20 +655,24 @@ let problemasValidacao=[];
 export function pegarProblemasValidacao(){ const p=[...new Set(problemasValidacao)]; problemasValidacao=[]; return p; }
 function validarRegistros(records){
   const validos=[];
-  // ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet
-  // e produto Apple. Fora do escopo: perfume, Garmin, robô/aspirador, Oura,
-  // fonte/cabo e outros acessórios — descarte, não invente preço.
+  // ESCOPO (regra do Walter, 10/12/2026): o Buscador só captura celular, tablet,
+  // produto Apple e relógio (qualquer marca). Fora do escopo: perfume,
+  // robô/aspirador, Oura, fonte/cabo e outros acessórios — descarte, não
+  // invente preço. Oura Ring NÃO é relógio.
   const APPLE_BRANDS=['apple','iphone','ipad','macbook','airpods','apple watch','airtag','pencil','teclado','trackpad','mouse','imac','mac studio','mac mini','apple pencil'];
   for(const r of records){
     const nome=String(r.name||'').toLowerCase();
     const raw=String(r.raw||'').toLowerCase();
     // Mantém se: (a) produto Apple; (b) tem armazenamento (celular/tablet
-    // sempre têm); ou (c) o nome indica tablet (pad/tab) sem armazenamento
-    // listado (ex.: "redmi pad pro"). Perfume ("Honor"/"Galaxy" de perfume)
-    // NÃO é celular — sem armazenamento e sem ser Apple, cai aqui.
+    // sempre têm); (c) o nome indica tablet (pad/tab) sem armazenamento
+    // listado (ex.: "redmi pad pro"); ou (d) é relógio — marca 'garmin' ou
+    // 'apple watch', nome com "watch" (Xiaomi Watch, Galaxy Watch), ou tamanho
+    // de relógio em mm (38–49mm). Perfume ("Honor"/"Galaxy" de perfume) NÃO é
+    // celular — sem armazenamento e sem ser Apple nem relógio, cai aqui.
     const ehApple=APPLE_BRANDS.includes(r.brand) || /iphone|ipad|macbook|apple watch|airpods|airtag|apple pencil|\bpencil\b|magic keyboard|magic mouse|magic trackpad|smart folio|smart keyboard|\bimac\b|mac studio|mac mini/.test(nome);
     const ehTablet=/\bpad\b|\btab\b|\btablet\b/.test(nome);
-    if(!ehApple && !r.storage && !ehTablet){ problemasValidacao.push(`fora do escopo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
+    const ehRelogio=r.brand==='garmin' || r.brand==='apple watch' || /\bwatch\b/.test(nome) || /\b(38|40|41|42|43|44|45|46|49)\s?mm\b/.test(nome) || (r.wsize && /^(38|40|41|42|43|44|45|46|49)mm$/.test(r.wsize));
+    if(!ehApple && !r.storage && !ehTablet && !ehRelogio){ problemasValidacao.push(`fora do escopo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
     // iPhone sem número de modelo ("iphone 128GB", sem 11–18) não é produto:
     // é preço de outro aparelho (ex.: Oukitel/X26 R$ 690) que grudou num "iPhone"
     // solto. Descarta — senão vira um card "iPhone 128GB R$ 690" errado no site.

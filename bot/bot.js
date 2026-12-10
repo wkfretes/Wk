@@ -428,7 +428,7 @@ try{
       // Chave = telefone oficial (5511965555554, da Isabella): quando a JNB
       // repostar desse número, o bot acha esta entrada e mescla, sem duplicar.
       estado.lojas['5511965555554']={ store:'JNB CELULARES', contact:'5511965555554', text:JNB_TEXTO, at:Date.now(), grupo:'' };
-      salvarEstado(); dirty=true;
+      salvarEstado();
       console.log('  🔧 JNB manual adicionada (60 iPhones seminovos, lista das 08:45)');
     }
     try{ fs.writeFileSync(MARCA_JNB,'ok'); }catch{}

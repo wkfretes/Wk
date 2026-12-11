@@ -812,6 +812,29 @@ try{
 }catch(err){ console.log('  ⚠️ migração MCSP 11/12 falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- HOTWAV R$128 (11/12/2026, TOP ELETRÔNICOS) ----------
+// Dois Hotwav entraram com preço R$ 128 = o número do armazenamento (128GB)
+// lido como preço. A validação só exigia R$300 de iphone/ipad/macbook/watch;
+// celular de outra marca passava com piso de acessório (R$20). Corrigido em
+// listas.js + site: celular/tablet (com armazenamento) mínimo R$300 qualquer
+// marca. Esta migração tira as 2 linhas ruins do texto já guardado.
+try{
+  const MARCA_HW=path.join(__dirname,'.fix-hotwav-128-20261211');
+  if(!fs.existsSync(MARCA_HW)){
+    let tirou=0;
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(!e || !e.text) continue;
+      const linhas=e.text.split('\n');
+      const boas=linhas.filter(l=>!/^hotwav .*R\$ 128$/.test(l.trim()));
+      if(boas.length!==linhas.length){ tirou+=linhas.length-boas.length; e.text=boas.join('\n'); }
+    }
+    if(tirou){ salvarEstado(); console.log('  🔧 Hotwav R$128 removido ('+tirou+' linhas)'); }
+    try{ fs.writeFileSync(MARCA_HW,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração Hotwav falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

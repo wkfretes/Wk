@@ -365,6 +365,11 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
 - **Piso de aparelho: geralmente R$ 300. Piso de acessório: R$ 20.**
   - "watch" usa o piso de aparelho (R$ 300) só quando NÃO é Xiaomi; Xiaomi Watch
     usa R$ 20. Garmin sem "watch" geralmente usa R$ 20.
+  - **Celular/tablet (tem armazenamento) custa no mínimo R$ 300, qualquer marca**
+    (Hotwav, Cubot, Xiaomi, Samsung...). O número do armazenamento NUNCA é o
+    preço: "128GB" não vira R$ 128. Foi assim que dois Hotwav entraram a R$ 128
+    no site em 11/12/2026 (TOP ELETRÔNICOS). Se o único número perto do modelo
+    é o armazenamento/RAM, o item não tem preço legível: não crie o registro.
   - **Teto Mac: R$ 60.000. Teto de outros aparelhos: R$ 30.000.**
 - **NUNCA chute preço.** Se um preço parece erro de digitação do fornecedor
   (ex.: iPad Air 13" por R$ 980, Vivoactive 5 Branco por R$ 100), NÃO corrija por

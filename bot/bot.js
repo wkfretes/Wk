@@ -639,10 +639,10 @@ try{
 // ------------------------------------------------------
 
 // ---------- MCSP IPHONE 17 256GB (3 preços das ~11:59 de 10/12/2026, adicionados à mão) ----------
-// A mcsp mandou "17 256" com 3 cores/preços e o bot não capturou: o formato não
-// traz a palavra "iPhone", então o pareceLista descarta em silêncio (mesmo
-// problema da foto das 09:44; o Walter decidiu esperar o diagnóstico antes de
-// mudar o filtro). Os 3 preços foram adicionados manualmente ao Supabase/GitHub;
+// A mcsp mandou "17 256" com 3 cores/preços e o bot não capturou. Na época
+// achamos que era o pareceLista (sem a palavra "iPhone"), mas a causa real,
+// achada em 11/12/2026, era o nome do grupo dela (ver migração MCSP 11/12).
+// Os 3 preços foram adicionados manualmente ao Supabase/GitHub;
 // esta migração garante que o bot não os apague na próxima publicação.
 try{
   const MARCA_M17=path.join(__dirname,'.fix-mcsp-17-256-20261210');
@@ -666,6 +666,150 @@ try{
     try{ fs.writeFileSync(MARCA_M17,'ok'); }catch{}
   }
 }catch(err){ console.log('  ⚠️ migração MCSP 17 256GB falhou:', err.message); }
+// ------------------------------------------------------
+
+// ---------- MCSP 11/12/2026 (lista das 09:53, adicionada à mão) ----------
+// CAUSA ACHADA (11/12/2026): a mcsp posta no grupo "Avisos da Lista De
+// Transmissão 5" e o handler ignorava qualquer grupo com "lista de
+// transmissão" no nome (proteção do grupo destino, que tem esse nome).
+// O nome do grupo dela contém o nome do destino, então TODA mensagem dela
+// era descartada em silêncio — dias 07, 09, 10 e 11/12, qualquer formato.
+// Correção no handler: a proteção por nome virou nome EXATO (o destino já
+// é barrado pelo JID). Esta migração coloca a lista de hoje (09:53) no
+// estado e o bot publica ao subir. Chave = número oficial 96170233277 e
+// grupo gravado, pra próxima postagem dela mesclar na mesma entrada.
+// Fora daqui: Ray-Ban Meta e Powerbeats (parser grudou no modelo anterior),
+// teclado Microsoft Surface (fora do escopo) e acessórios.
+try{
+  const MARCA_MCSP11=path.join(__dirname,'.fix-mcsp-20261211');
+  if(!fs.existsSync(MARCA_MCSP11)){
+    if(hoje()==='2026-12-11'){
+      const MCSP_TEXTO=[
+    "iphone 18 pro max 256GB Bordô Lacrado R$ 8800",
+    "iphone 18 pro max 256GB Glacial Lacrado R$ 8600",
+    "iphone 18 pro max 256GB Prateado Lacrado R$ 8700",
+    "iphone duo 256GB Branco-estrela Lacrado R$ 14100",
+    "iphone duo 256GB Céu Noturno Lacrado R$ 13950",
+    "iphone 17 pro max 512GB Laranja-cósmico Lacrado R$ 8200",
+    "iphone 17 pro max 512GB Azul-intenso Lacrado R$ 8500",
+    "iphone 17 pro max 256GB Laranja-cósmico Lacrado R$ 7350",
+    "iphone 17 256GB Branco Lacrado R$ 5400",
+    "iphone 17 256GB Lavanda Lacrado R$ 5350",
+    "iphone 17 256GB Preto Lacrado R$ 5350",
+    "iphone 16 pro max 256GB Titânio Branco CPO R$ 6500",
+    "iphone 16 pro max 256GB Titânio Preto CPO R$ 6500",
+    "iphone 15 128GB Rosa Lacrado R$ 3700",
+    "iphone 15 256GB Rosa Lacrado R$ 4150",
+    "iphone 15 pro 128GB Titânio Preto CPO R$ 4750",
+    "iphone 15 pro 128GB Titânio Branco CPO R$ 4750",
+    "iphone 15 pro 256GB Titânio Preto CPO R$ 5000",
+    "iphone 15 pro 256GB Titânio Branco CPO R$ 5000",
+    "iphone 13 128GB Preto CPO R$ 2890",
+    "galaxy watch 8 Lacrado R$ 1200",
+    "iphone 12 128GB Preto Seminovo R$ 1300",
+    "iphone 12 128GB Azul Seminovo R$ 1300",
+    "iphone 12 pro 256GB Dourado Seminovo R$ 1690",
+    "iphone 12 pro 256GB Azul Seminovo R$ 1690",
+    "iphone 12 pro 256GB Preto Seminovo R$ 1690",
+    "iphone 12 pro 256GB Branco Seminovo R$ 1690",
+    "iphone 12 pro max 128GB Azul Seminovo R$ 1880",
+    "iphone 12 pro max 128GB Preto Seminovo R$ 1880",
+    "iphone 12 pro max 256GB Azul Seminovo R$ 2200",
+    "iphone 12 pro max 256GB Preto Seminovo R$ 2200",
+    "iphone 13 128GB Preto Seminovo R$ 1550",
+    "iphone 13 128GB Vermelho Seminovo R$ 1550",
+    "iphone 13 128GB Azul Seminovo R$ 1550",
+    "iphone 13 128GB Verde Seminovo R$ 1550",
+    "iphone 13 pro 128GB Preto Seminovo R$ 2200",
+    "iphone 13 pro 128GB Azul Seminovo R$ 2200",
+    "iphone 13 pro 128GB Verde Seminovo R$ 2200",
+    "iphone 13 pro 256GB Azul Seminovo R$ 2300",
+    "iphone 13 pro 256GB Preto Seminovo R$ 2300",
+    "iphone 13 pro max 128GB Azul Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Dourado Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Preto Seminovo R$ 2490",
+    "iphone 13 pro max 128GB Verde Seminovo R$ 2490",
+    "iphone 13 pro max 256GB Azul Seminovo R$ 2650",
+    "iphone 13 pro max 256GB Preto Seminovo R$ 2650",
+    "iphone 13 pro max 256GB Verde Seminovo R$ 2650",
+    "iphone 13 pro max 512GB Verde Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Azul Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Preto Seminovo R$ 2750",
+    "iphone 13 pro max 512GB Dourado Seminovo R$ 2750",
+    "iphone 14 128GB Preto Seminovo R$ 1730",
+    "iphone 14 128GB Amarelo Seminovo R$ 1730",
+    "iphone 14 128GB Azul Seminovo R$ 1730",
+    "iphone 14 128GB Vermelho Seminovo R$ 1730",
+    "iphone 14 128GB Branco Seminovo R$ 1750",
+    "iphone 14 128GB Seminovo R$ 1800",
+    "iphone 14 128GB Branco As-is R$ 1800",
+    "iphone 14 plus 128GB Roxo Seminovo R$ 1890",
+    "iphone 14 plus 128GB Azul Seminovo R$ 1890",
+    "iphone 14 plus 128GB Preto Seminovo R$ 1890",
+    "iphone 14 plus 128GB Vermelho Seminovo R$ 1890",
+    "iphone 14 plus 128GB Amarelo Seminovo R$ 1890",
+    "iphone 14 pro 128GB Roxo Seminovo R$ 2450",
+    "iphone 14 pro 128GB Preto Seminovo R$ 2450",
+    "iphone 14 pro 256GB Dourado Seminovo R$ 2600",
+    "iphone 14 pro 256GB Preto Seminovo R$ 2600",
+    "iphone 14 pro 256GB Roxo Seminovo R$ 2600",
+    "iphone 14 pro 256GB Branco Seminovo R$ 2600",
+    "iphone 14 pro 512GB Preto Seminovo R$ 2700",
+    "iphone 14 pro 512GB Branco Seminovo R$ 2700",
+    "iphone 14 pro 512GB Dourado Seminovo R$ 2700",
+    "iphone 14 pro 512GB Roxo Seminovo R$ 2700",
+    "iphone 14 pro max 128GB Preto Seminovo R$ 2850",
+    "iphone 14 pro max 128GB Roxo Seminovo R$ 2850",
+    "iphone 15 128GB Preto Seminovo R$ 2450",
+    "iphone 15 128GB Amarelo Seminovo R$ 2450",
+    "iphone 15 128GB Verde Seminovo R$ 2450",
+    "iphone 15 128GB Preto As-is R$ 2950",
+    "iphone 15 plus 128GB Preto Seminovo R$ 2700",
+    "iphone 15 pro 128GB Titânio Azul Seminovo R$ 3050",
+    "iphone 15 pro 128GB Titânio Preto Seminovo R$ 3050",
+    "iphone 15 pro 256GB Titânio Azul Seminovo R$ 3250",
+    "iphone 15 pro 256GB Titânio Preto Seminovo R$ 3250",
+    "iphone 15 pro max 256GB Titânio Azul Seminovo R$ 3650",
+    "iphone 15 pro max 256GB Titânio Preto Seminovo R$ 3650",
+    "iphone 15 pro max 512GB Titânio Preto Seminovo R$ 3880",
+    "iphone 16 pro 128GB Titânio Preto Seminovo R$ 3840",
+    "iphone 16 pro max 256GB Titânio Deserto Seminovo R$ 4600",
+    "iphone 17 pro 256GB Laranja-cósmico Seminovo R$ 6200",
+    "iphone 17 pro 256GB Laranja-cósmico As-is R$ 6200",
+    "kingkong mini 4 128GB 6GB RAM Preto Lacrado R$ 1090",
+    "kingkong es 128GB 6GB RAM Preto Lacrado R$ 920",
+    "kingkong es pro 64GB 6GB RAM Preto Lacrado R$ 799",
+    "kingkong dura 128GB 8GB RAM Preto Lacrado R$ 1250",
+    "kingkong dura 128GB 8GB RAM Verde Lacrado R$ 1250",
+    "kingkong e1 128GB 6GB RAM Preto Lacrado R$ 920",
+    "kingkong es3 256GB 6GB RAM Preto Lacrado R$ 1240",
+    "kingkong 256GB 12GB RAM Preto Lacrado R$ 1750",
+    "kingkong 256GB 16GB RAM Preto Lacrado R$ 1800",
+    "kingkong es5 128GB 12GB RAM Laranja Lacrado R$ 1250",
+    "kingkong es5 128GB 12GB RAM Amarelo Lacrado R$ 1250",
+    "kingkong es5 128GB 12GB RAM Grafite Lacrado R$ 1250",
+    "kingkong power 5 128GB 16GB RAM Preto Lacrado R$ 1350",
+    "kingkong x pro 256GB 12GB RAM Preto Lacrado R$ 1950",
+    "nothing phone 1 256GB 8GB RAM Preto Lacrado R$ 1200",
+    "cubot note 60 128GB 6GB RAM Preto Lacrado R$ 800",
+    "cubot a50 128GB 6GB RAM Azul Lacrado R$ 870",
+    "cubot a50 128GB 6GB RAM Bordô Lacrado R$ 870",
+    "cubot a50 128GB 6GB RAM Preto Lacrado R$ 870",
+    "cubot a50 128GB 6GB RAM Laranja Lacrado R$ 870",
+    "cubot p90 256GB 12GB RAM Preto Lacrado R$ 1050",
+    "cubot max 5 256GB 12GB RAM Preto Lacrado R$ 1650",
+    "cubot x100 256GB 8GB RAM Preto Lacrado R$ 1240"
+      ].join('\n');
+      const jaTem=Object.values(estado.lojas||{}).some(e=>/mcsp/i.test(e.store||''));
+      if(!jaTem){
+        estado.lojas['96170233277']={ store:'MCSP', contact:'96170233277', text:MCSP_TEXTO, at:Date.now(), grupo:'120363430171195357@g.us' };
+        salvarEstado();
+        console.log('  🔧 MCSP manual adicionada ('+MCSP_TEXTO.split('\n').length+' ofertas, lista das 09:53)');
+      }
+    }
+    try{ fs.writeFileSync(MARCA_MCSP11,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração MCSP 11/12 falhou:', err.message); }
 // ------------------------------------------------------
 
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
@@ -1222,16 +1366,6 @@ async function main(){
   sock.ev.on('messages.upsert', async ({ messages, type })=>{
     if(type!=='notify') return;   // só mensagens novas; ignora o histórico antigo
     for(const m of messages){
-      // DIAGNOSTICO mcsp (10/12/2026): a mcsp postou 2x e nada chegou ao bot.
-      // Loga TODA mensagem de grupo que chega, antes de qualquer filtro, pra ver
-      // se a da mcsp chega e onde ela morre. Remover quando achar a causa.
-      try{
-        const _jid=m.key?.remoteJid||'';
-        const _txt=textoDaMensagem(m)||'';
-        if(_jid.endsWith('@g.us') && _txt){
-          console.log('  MSG ' + _jid + ' de "' + (m.pushName||'').slice(0,20) + '" (' + _txt.length + ' chars): "' + _txt.slice(0,60).replace(/\n/g,' ') + '"');
-        }
-      }catch{}
       if(m.key?.fromMe) continue;   // as listas que o próprio bot publica não viram "lista de loja"
       const jid=m.key?.remoteJid||'';
       if(!jid.endsWith('@g.us')) continue;
@@ -1247,7 +1381,11 @@ async function main(){
         console.log(`  🔍 pareceLista recusou, mas a IA vai conferir (suspeita de lista de "${nome||''}").`);
       }
       const gn=(await grupoNome(jid)).toLowerCase();
-      if(normNome(gn).includes(normNome(GRUPO_DESTINO_NOME))) continue;   // grupo destino não é fonte
+      // Grupo destino não é fonte — por nome EXATO (o JID já barra acima).
+      // Era "contém": o grupo da mcsp, "Avisos da Lista De Transmissão 5",
+      // contém o nome do destino ("lista de transmissão") e toda lista dela
+      // era descartada em silêncio (07, 09, 10 e 11/12/2026). Nome exato resolve.
+      if(normNome(gn)===normNome(GRUPO_DESTINO_NOME)) continue;
       if(GRUPOS_ALVO.length){
         if(!GRUPOS_ALVO.some(f=>gn.includes(f.toLowerCase()))) continue; }
       const senderJid=m.key?.participant||jid;

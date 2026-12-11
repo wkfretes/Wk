@@ -705,7 +705,11 @@ function validarRegistros(records){
     const ehAcessorio=/\bcabo\b|\bfonte\b|\bcarregador\b|\bcapa\b|\bcase\b|pel[ií]cula|\badaptador\b/.test(nome);
     // "watch" só é aparelho (mín. R$300) se for Apple Watch; Xiaomi Watch é mais barato (R$250+), usa o mínimo de acessório
     const ehAparelho=(/iphone|ipad|macbook/.test(nome) || (/watch/.test(nome) && !/xiaomi/.test(nome))) && !ehAcessorio;
-    const precoMin=ehAparelho?300:20;
+    // Celular/tablet (tem armazenamento) custa no mínimo R$300, qualquer marca.
+    // Sem isso, "128GB" lido como preço virava um Hotwav de R$128 no site
+    // (11/12/2026, TOP ELETRÔNICOS). Acessório Apple sem armazenamento
+    // (AirTag R$250, Pencil) e relógio seguem com o mínimo baixo.
+    const precoMin=((ehAparelho || (r.storage && !ehRelogio)) && !ehAcessorio)?300:20;
     const precoMax=/macbook|mac studio|\bimac\b/.test(nome)?60000:30000;
     if(!(r.price>=precoMin && r.price<=precoMax)){ problemasValidacao.push(`preço absurdo R$${r.price} — ${r.name} (${r.store||'?'})`); continue; }
     if(!nome.trim()){ problemasValidacao.push(`sem modelo — preço R$${r.price} (${r.store||'?'})`); continue; }

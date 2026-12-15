@@ -324,7 +324,10 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   armazenamento: celular e tablet sempre têm GB; perfume, robô, Oura, fonte e
   cabo NÃO têm. Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`,
   `"ROBO XIAOMI S40"`) também estão FORA — não são celular, tablet, Apple nem
-  relógio.
+  relógio. Fone não-Apple também está FORA (ex.: `"FONE REDMI BUDS 6 PLAY"`,
+  `"FONE REDMI AIRDOTS"` da HM COMPANY) — só AirPods (Apple) vale. Aspirador/
+  robô e fone/buds/airdots são categoria conhecida fora do escopo: descarte
+  em silêncio, NÃO vire registro nem mande para `problemas`.
   **Linha de perfume se reconhece na hora e se pula inteira** (não vira
   produto, nem cabeçalho, nem continuação de preço): a linha traz gênero
   (`Unissex`/`Masculino`/`Feminino`, com os erros de digitação e as grafias

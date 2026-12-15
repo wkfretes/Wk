@@ -325,9 +325,12 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   cabo NÃO têm. Robôs/aspiradores Xiaomi (ex.: `"ASPIRADOR ROBOT VACUMM X10"`,
   `"ROBO XIAOMI S40"`) também estão FORA — não são celular, tablet, Apple nem
   relógio. Fone não-Apple também está FORA (ex.: `"FONE REDMI BUDS 6 PLAY"`,
-  `"FONE REDMI AIRDOTS"` da HM COMPANY) — só AirPods (Apple) vale. Aspirador/
-  robô e fone/buds/airdots são categoria conhecida fora do escopo: descarte
-  em silêncio, NÃO vire registro nem mande para `problemas`.
+  `"FONE REDMI AIRDOTS"` da HM COMPANY) — só AirPods (Apple) vale. Cabo, fonte
+  e carregador também estão FORA (ex.: `"CABO USB C FOXCONN"` R$ 20, `"CABO USB
+  ORIGINAL CHINA"` R$ 30 e `"FONTE USB ORIGINAL CHINA"` R$ 30 da MCSP).
+  Aspirador/robô, fone/buds/airdots e cabo/fonte/carregador são categoria
+  conhecida fora do escopo: descarte em silêncio, NÃO vire registro nem mande
+  para `problemas`.
   **Linha de perfume se reconhece na hora e se pula inteira** (não vira
   produto, nem cabeçalho, nem continuação de preço): a linha traz gênero
   (`Unissex`/`Masculino`/`Feminino`, com os erros de digitação e as grafias

@@ -694,7 +694,17 @@ function validarRegistros(records){
     const ehApple=APPLE_BRANDS.includes(r.brand) || /iphone|ipad|macbook|apple watch|airpods|airtag|apple pencil|\bpencil\b|magic keyboard|magic mouse|magic trackpad|smart folio|smart keyboard|\bimac\b|mac studio|mac mini/.test(nome);
     const ehTablet=/\bpad\b|\btab\b|\btablet\b/.test(nome);
     const ehRelogio=r.brand==='garmin' || r.brand==='apple watch' || /\bwatch\b/.test(nome) || /\b(38|40|41|42|43|44|45|46|49)\s?mm\b/.test(nome) || (r.wsize && /^(38|40|41|42|43|44|45|46|49)mm$/.test(r.wsize));
-    if(!ehApple && !r.storage && !ehTablet && !ehRelogio){ problemasValidacao.push(`fora do escopo "${r.name}" — R$${r.price} (${r.store||'?'})`); continue; }
+    if(!ehApple && !r.storage && !ehTablet && !ehRelogio){
+      // Categoria CONHECIDA fora do escopo (aspirador/robô Xiaomi, fone não-Apple
+      // tipo Redmi Buds/Airdots — HM COMPANY, 15/12/2026): descarte silencioso,
+      // igual à linha de perfume. O registro já era descartado certo e nunca
+      // virava oferta; só gerava 13 "problemas" a cada lista da HM. Fora do
+      // escopo DESCONHECIDO continua indo pra problemas (pode ser aparelho
+      // lido errado, ex.: celular sem armazenamento).
+      const foraConhecido=r.brand==='robo' || /^(aspirador|robo)\b/.test(nome) || /\b(fone|buds|airdots)\b/.test(nome);
+      if(!foraConhecido) problemasValidacao.push(`fora do escopo "${r.name}" — R$${r.price} (${r.store||'?'})`);
+      continue;
+    }
     // iPhone sem número de modelo ("iphone 128GB", sem 11–18) não é produto:
     // é preço de outro aparelho (ex.: Oukitel/X26 R$ 690) que grudou num "iPhone"
     // solto. Descarta — senão vira um card "iPhone 128GB R$ 690" errado no site.

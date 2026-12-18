@@ -835,6 +835,44 @@ try{
 }catch(err){ console.log('  ⚠️ migração Hotwav falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- GÊMEO SEM VARIANTE × E-SIM (18/12/2026, Prata Cell) ----------
+// A seção americana dos seminovos da Prata Cell entrou duas vezes no texto
+// guardado: uma "Lacrado" sem variante (parser, sem a seção) e outra
+// "Seminovo E-Sim" (IA), mesmo produto/cor/preço — 41 gêmeos. O mesmo padrão
+// duplicou ofertas (mesma condição) na EMILIO, PRO LINK, ALPHA, ALXP e MCSP.
+// Corrigido na origem (listas.js/ia.js/site/instruções da IA); esta migração
+// tira os gêmeos sem variante do texto já guardado, mantendo o com variante.
+try{
+  const MARCA_GEMEO=path.join(__dirname,'.fix-gemeo-variante-20261218');
+  if(!fs.existsSync(MARCA_GEMEO)){
+    let tirou=0;
+    const reLinha=/^(.+?)\s+(Lacrado|Seminovo|CPO|As-is|Réplica|Swap)\s+R\$\s*(\d+)$/;
+    const semVariante=(base)=>base.replace(/(^|\s)(E-Sim|HN|LL\/A|J\/P)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(!e || !e.text) continue;
+      const linhas=e.text.split('\n');
+      const infos=linhas.map(l=>{
+        const m=l.trim().match(reLinha);
+        if(!m) return null;
+        const base=semVariante(m[1].trim());
+        return { base, cond:m[2], preco:m[3], temVariante:base!==m[1].trim() };
+      });
+      const boas=linhas.filter((l,i)=>{
+        const info=infos[i];
+        if(!info || info.temVariante) return true;
+        const gemeo=infos.some((o,j)=>j!==i && o && o.temVariante && o.base===info.base && o.preco===info.preco &&
+          (o.cond===info.cond || (info.cond==='Lacrado' && o.cond!=='Lacrado')));
+        return !gemeo;
+      });
+      if(boas.length!==linhas.length){ tirou+=linhas.length-boas.length; e.text=boas.join('\n'); }
+    }
+    if(tirou){ salvarEstado(); console.log('  🔧 Gêmeos sem variante removidos ('+tirou+' linhas)'); }
+    try{ fs.writeFileSync(MARCA_GEMEO,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração gêmeo variante falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

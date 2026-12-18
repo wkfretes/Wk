@@ -260,6 +260,14 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   nada) são o MESMO modelo — a variante fica no campo `variante` e vira um chip
   de "Versão" no site.
 - `"AMERICANO"` vira variante **E-Sim**.
+- **Cabeçalho de variante vale pra seção inteira:** quando a lista traz um
+  cabeçalho só de variante (`🇺🇸 AMERICANO`, `IPHONES AMERICANOS`, `E-SIM`,
+  `MODELOS HN`, `SEMINOVOS AMERICANOS`), TODOS os itens abaixo dele levam
+  aquela variante, mesmo que a linha do item não repita. E a condição da
+  seção anterior CONTINUA: cabeçalho `AMERICANO` dentro da seção de
+  seminovos é **Seminovo E-Sim**, nunca Lacrado (Prata Cell, 18/12/2026:
+  a seção americana dos seminovos entrou como Lacrado sem variante e
+  duplicou cada oferta).
 - **Quando a linha traz DUAS marcas de variante, preserve as DUAS.** Ex.:
   `HN · E-Sim` → variante `"HN · E-Sim"` (nunca largue o HN e fique só com
   o E-Sim).

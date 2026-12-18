@@ -210,11 +210,30 @@ export async function tentarReforcoIA(textoNovo, textoAtualMesclado, loja, conta
   for (const r of regsParser) porProduto.set(chaveProduto(r), r);
   let corrigidos = 0, adicionados = 0;
   const finais = [...regsParser];
+  const usados = new Set();
   for (const ai of regsIA) {
-    const p = porProduto.get(chaveProduto(ai));
+    let p = porProduto.get(chaveProduto(ai));
+    if (p && usados.has(p)) p = null;
+    if (!p) {
+      // GÊMEO sem variante × com variante (Prata Cell, 18/12/2026): o parser
+      // lê a seção "AMERICANO" dos seminovos como Lacrado sem variante e a IA
+      // lê Seminovo E-Sim — a chave exata (com variante) não casa e a mesma
+      // oferta entrava DUAS vezes. Mesmo produto/preço, um lado sem variante:
+      // é o mesmo aparelho, a IA corrige condição e variante no registro do
+      // parser em vez de adicionar um gêmeo. Só casa se o candidato for
+      // ÚNICO (várias cores no mesmo preço não casam no escuro).
+      const base = (r) => r.name === ai.name && (r.storage || '') === (ai.storage || '') &&
+        (r.ram || '') === (ai.ram || '') && (r.size || '') === (ai.size || '') &&
+        r.price === ai.price && (!r.variant || !ai.variant);
+      let candidatos = regsParser.filter(r => !usados.has(r) && base(r) && (r.color || '') === (ai.color || ''));
+      if (!candidatos.length) candidatos = regsParser.filter(r => !usados.has(r) && base(r));
+      if (candidatos.length === 1) p = candidatos[0];
+    }
     if (p) {
+      usados.add(p);
       if (p.price !== ai.price) { console.log(`  🤖 IA corrige preço em "${loja}": ${p.name} ${p.color || ''} R$${p.price} -> R$${ai.price}`); p.price = ai.price; corrigidos++; }
       if (p.cond !== ai.cond) { console.log(`  🤖 IA corrige condição em "${loja}": ${p.name} ${p.color || ''} ${p.cond} -> ${ai.cond}`); p.cond = ai.cond; corrigidos++; }
+      if (ai.variant && p.variant !== ai.variant) { console.log(`  🤖 IA corrige variante em "${loja}": ${p.name} ${p.color || ''} ${p.variant || 'sem variante'} -> ${ai.variant}`); p.variant = ai.variant; corrigidos++; }
     } else {
       finais.push(ai);
       adicionados++;

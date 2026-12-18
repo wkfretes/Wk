@@ -748,14 +748,42 @@ function validarRegistros(records){
       if(ps!=null && r.price<=ps) r.cond='Seminovo';
     }
   }
-  return validos;
+  // GÊMEO parser×IA (Prata Cell, 18/12/2026): a mesma oferta lida duas vezes —
+  // uma sem variante (e às vezes "Lacrado" pelo padrão) e outra com variante
+  // (E-Sim) e a condição certa (Seminovo). Mesmo produto/cor/preço, um com
+  // variante e outro sem: é UM aparelho só, fica o com variante. Ex.: Prata
+  // Cell, iPhone 13 128GB Rosa Lacrado R$ 1.675 + o mesmo E-Sim Seminovo
+  // R$ 1.675 — o lacrado era o seminovo americano lido sem a seção.
+  // Variante diferente dos DOIS lados (HN × E-Sim) é oferta distinta: fica.
+  const gruposGemeos=new Map();
+  for(const r of validos){
+    const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.color||'',r.price].join('|');
+    if(!gruposGemeos.has(k)) gruposGemeos.set(k,[]);
+    gruposGemeos.get(k).push(r);
+  }
+  const descartar=new Set();
+  const vistos=new Set();
+  for(const r of validos){
+    const k=[r.brand,r.name,r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||'',r.cond,r.price].join('|');
+    if(vistos.has(k)) descartar.add(r); else vistos.add(k);
+  }
+  for(const g of gruposGemeos.values()){
+    if(g.length<2) continue;
+    const comVariante=g.filter(r=>r.variant);
+    if(!comVariante.length) continue;
+    for(const r of g){
+      if(r.variant) continue;
+      if(comVariante.some(v=>v.cond===r.cond || (r.cond==='Lacrado' && v.cond!=='Lacrado'))) descartar.add(r);
+    }
+  }
+  return descartar.size?validos.filter(r=>!descartar.has(r)):validos;
 }
 
 function parseLoja(text, store, contact){
   // "14 128cpo" / "15 256cpo" — o "cpo" grudado no número é CPO, não Lacrado.
   // Normaliza pra "128GB CPO" pra condição, nome e armazenamento lerem certo.
   text=String(text||'').replace(/(\d+)\s*cpo\b/gi, '$1GB CPO');
-  let header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, pendingColors=[];
+  let header=null, headerCond=null, headerPrice=null, headerPriceFromModel=false, section=null, secBrand=null, sectionVariant=null, pendingColors=[];
   // Prefixo de acessório: quando o tipo do acessório vem numa linha sozinha como
   // título (ex.: "SMART FOLIO" e na linha de baixo "iPad Air 13\" Preto R$ 980"),
   // o título vale como prefixo do próximo produto — senão o item vira o tablet.
@@ -774,10 +802,21 @@ function parseLoja(text, store, contact){
     if(header && /^(lacrados?|seminovos?|semi novo|cpo|swap)$/i.test(line.trim().replace(/^[*\s]+|[*\s]+$/g,''))){
       const _lc=lineCond(line); if(_lc) headerCond=_lc; continue;
     }
-    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; continue; }
+    const sc=isSectionCond(line); if(sc){ flushPending(); section=sc; secBrand=sectionBrandOf(line); sectionVariant=parseVariant(line); header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; continue; }
+    // Cabeçalho SÓ de variante ("🇺🇸 AMERICANO", "IPHONES AMERICANOS", "E-SIM",
+    // "MODELOS HN"): a variante vale pra seção inteira e a condição da seção
+    // anterior CONTINUA (americano dentro dos seminovos continua Seminovo —
+    // Prata Cell, 18/12/2026: sem isso a seção caía no padrão Lacrado e sem
+    // variante, duplicando a oferta que a IA lia como Seminovo E-Sim).
+    // Variante sozinha logo após um modelo é a variante DELE, não seção nova.
+    const _sv=parseVariant(line);
+    if(_sv && !/r\$|💸|💲/i.test(line) && !/\d+\s*(gb|tb)/i.test(line) && !/\b1[1-8]e?\b|\bduo\b/.test(line.toLowerCase())){
+      if(header && headerPrice==null && /^[^a-z0-9]*(hn|e[-\s]?sim(\s+chip)?|ll\s*\/\s*a|j\s*\/\s*p|americano)[^a-z0-9]*$/i.test(line.trim())){ header.variant=_sv; continue; }
+      flushPending(); sectionVariant=_sv; header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; continue;
+    }
     // divisor só de traços (━━━) separa modelos DENTRO da mesma seção — não zera a seção
     // (ex.: "IPHONES SEMINOVOS" com ━━━ entre cada modelo). Só um divisor de marca/tipo zera.
-    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; }
+    if(isDivider(line)){ flushPending(); if(!/^[\s━─═\-_=·.]{3,}$/.test(line)){ section=null; secBrand=null; sectionVariant=null; } header=null; headerCond=null; headerPrice=null; pendingColors=[]; prefixoAcessorio=null; }
     let prices=extractPrices(line);
     const pp=firstPricePos(line);
     const modelSrc=(pp!=null)?line.slice(0,pp):line;
@@ -832,6 +871,8 @@ function parseLoja(text, store, contact){
     // linha que é só o nome da loja (ex.: rodapé "📞 PRATA CELL") não é cor — "Prata" não vira oferta
     const txtLimpo=clean(line).toLowerCase().replace(/\s+/g,' ').trim();
     const ehRodape=!!store && txtLimpo===String(store).toLowerCase().trim();
+    // variante da seção (cabeçalho AMERICANO/E-SIM/HN) vale pro item sem variante própria
+    if(model && !model.variant && sectionVariant && model.brand==='iphone') model.variant=sectionVariant;
     if(model && prices.length){
       const cond=lc || (secBrand===model.brand?section:null) || 'Lacrado';
       const cs=colsLine.length?colsLine:[null];
@@ -1031,10 +1072,10 @@ export function mesclarListas(textoAntigo, textoNovo, store, contact){
   // 2.750 nos dois). O antigo sai, o novo fica. Preço diferente = item diferente
   // (a loja tem os dois, ex.: lacrado R$ 3.200 e seminovo R$ 2.750), aí os dois
   // continuam, como manda a regra de nunca sumir lista.
-  const chaveSemCond=(r)=>[r.brand||'',r.name||'',r.storage||'',r.ram||'',r.size||'',r.variant||'',r.color||''].join('|');
+  const chaveSemCond=(r)=>[r.brand||'',r.name||'',r.storage||'',r.ram||'',r.size||'',r.color||''].join('|'); // sem variante: gêmeo sem variante × E-Sim também é o mesmo aparelho (Prata Cell, 18/12/2026)
   for(const r of novosMap.values()){
     for(const [k, velho] of mapa){
-      if(velho.cond!==r.cond && chaveSemCond(velho)===chaveSemCond(r) && velho.price===r.price) mapa.delete(k);
+      if(velho.cond!==r.cond && chaveSemCond(velho)===chaveSemCond(r) && velho.price===r.price && (!velho.variant || !r.variant || velho.variant===r.variant)) mapa.delete(k);
     }
   }
   for(const [k, r] of novosMap){

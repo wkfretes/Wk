@@ -1208,6 +1208,13 @@ function validarRegistros(records){
     if(r.cond==='Lacrado' && /cpo|vitrin|swap|seminovo|usado/i.test(raw)) continue;
     validos.push(r);
   }
+  // iPhone 14 e 14 Plus NÃO são lacrados (Walter, 22/12/2026): a MCSP listou
+  // iPhone 14 128GB "Lacrado" R$ 1.730, mais barato que o seminovo de
+  // R$ 1.800 — classificação errada. Qualquer registro desses modelos
+  // (só 14 e 14 Plus, não Pro/Pro Max) como Lacrado vira Seminovo.
+  for(const r of validos){
+    if(r.cond==='Lacrado' && /^iphone 14( plus)?$/.test(String(r.name||'').toLowerCase().trim())) r.cond='Seminovo';
+  }
   // Lacrado mais barato OU IGUAL ao Seminovo do mesmo produto (mesma loja, modelo,
   // armazenamento, RAM, tela, variante, cor): lacrado de verdade sempre custa
   // mais que usado. Preço igual também é erro de classificação (ex.: EMILIO SHOP,

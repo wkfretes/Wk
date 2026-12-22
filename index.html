@@ -1182,9 +1182,10 @@ function validarRegistros(records){
     const ehTablet=/\bpad\b|\btab\b|\btablet\b/.test(nome);
     const ehRelogio=r.brand==='garmin' || r.brand==='apple watch' || /\bwatch\b/.test(nome) || /\b(38|40|41|42|43|44|45|46|49)\s?mm\b/.test(nome) || (r.wsize && /^(38|40|41|42|43|44|45|46|49)mm$/.test(r.wsize));
     // Fora do escopo: descarte silencioso no site (aspirador/robô, fone
-    // não-Apple tipo Redmi Buds/Airdots e cabo/fonte/carregador tipo
-    // "cabo usb c foxconn" da MCSP idem — no bot, listas.js, essas
-    // categorias conhecidas nem viram "problema"; só o desconhecido vai).
+    // não-Apple tipo Redmi Buds/Airdots, cabo/fonte/carregador tipo
+    // "cabo usb c foxconn" da MCSP e caixa de som tipo "caixa de som
+    // xiaomi" R$130 da TOP ELETRÔNICOS, 22/12/2026 — no bot, listas.js,
+    // essas categorias conhecidas nem viram "problema"; só o desconhecido vai).
     if(!ehApple && !r.storage && !ehTablet && !ehRelogio) continue;
     // Correção de typo do fornecedor (autorizada pelo Walter 08/12): Vivoactive 5 Branco
     // vem como R$100 na lista, mas as outras cores são R$1.410/R$1.500 — era R$1.100.

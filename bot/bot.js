@@ -873,6 +873,34 @@ try{
 }catch(err){ console.log('  ⚠️ migração gêmeo variante falhou:', err.message); }
 // ------------------------------------------------------
 
+// ---------- iPHONE 14/14 PLUS NÃO É LACRADO (22/12/2026, MCSP) ----------
+// Walter: "iPhones 14 do buscador não é lacrado". A MCSP tinha iPhone 14
+// 128GB "Lacrado" R$ 1.730 (5 cores) e 14 Plus "Lacrado" R$ 1.890 no texto
+// guardado, mais baratos que os seminovos. Corrigido na origem
+// (listas.js/site/instruções da IA); esta migração troca a condição no
+// texto já guardado de qualquer loja, sem mexer em preço.
+try{
+  const MARCA_IP14=path.join(__dirname,'.fix-iphone14-seminovo-20261222');
+  if(!fs.existsSync(MARCA_IP14)){
+    let trocou=0;
+    const reIp14=/^(iphone 14(?: plus)? \d+(?:GB|TB)(?: (?:E-Sim|HN|LL\/A|J\/P))? .*?) Lacrado (R\$ \d+)$/i;
+    for(const k of Object.keys(estado.lojas||{})){
+      const e=estado.lojas[k];
+      if(!e || !e.text) continue;
+      const linhas=e.text.split('\n').map(l=>{
+        const m=l.trim().match(reIp14);
+        if(!m) return l;
+        trocou++;
+        return m[1]+' Seminovo '+m[2];
+      });
+      e.text=linhas.join('\n');
+    }
+    if(trocou){ salvarEstado(); console.log('  🔧 iPhone 14/14 Plus Lacrado -> Seminovo ('+trocou+' linhas)'); }
+    try{ fs.writeFileSync(MARCA_IP14,'ok'); }catch{}
+  }
+}catch(err){ console.log('  ⚠️ migração iPhone 14 falhou:', err.message); }
+// ------------------------------------------------------
+
 // ---------- APELIDOS DE LOJA (apelidos.json) ----------
 // "Loja NNNN" que é a mesma loja de outra com nome (ex.: Loja 0742 = HM COMPANY,
 // que posta do mesmo grupo com outro número). O bot NÃO apaga a lista dela e NÃO

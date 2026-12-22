@@ -335,10 +335,12 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   relógio. Fone não-Apple também está FORA (ex.: `"FONE REDMI BUDS 6 PLAY"`,
   `"FONE REDMI AIRDOTS"` da HM COMPANY) — só AirPods (Apple) vale. Cabo, fonte
   e carregador também estão FORA (ex.: `"CABO USB C FOXCONN"` R$ 20, `"CABO USB
-  ORIGINAL CHINA"` R$ 30 e `"FONTE USB ORIGINAL CHINA"` R$ 30 da MCSP).
-  Aspirador/robô, fone/buds/airdots e cabo/fonte/carregador são categoria
-  conhecida fora do escopo: descarte em silêncio, NÃO vire registro nem mande
-  para `problemas`.
+  ORIGINAL CHINA"` R$ 30 e `"FONTE USB ORIGINAL CHINA"` R$ 30 da MCSP). Caixa
+  de som também está FORA (ex.: `"caixa de som xiaomi"` R$ 130 da TOP
+  ELETRÔNICOS, 22/12/2026; vale também soundbar/speaker).
+  Aspirador/robô, fone/buds/airdots, cabo/fonte/carregador e caixa de som são
+  categoria conhecida fora do escopo: descarte em silêncio, NÃO vire registro
+  nem mande para `problemas`.
   **Linha de perfume se reconhece na hora e se pula inteira** (não vira
   produto, nem cabeçalho, nem continuação de preço): a linha traz gênero
   (`Unissex`/`Masculino`/`Feminino`, com os erros de digitação e as grafias

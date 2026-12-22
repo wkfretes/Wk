@@ -698,11 +698,12 @@ function validarRegistros(records){
       // Categoria CONHECIDA fora do escopo (aspirador/robô Xiaomi, fone não-Apple
       // tipo Redmi Buds/Airdots — HM COMPANY, 15/12/2026; cabo/fonte/carregador
       // tipo "cabo usb c foxconn" R$20 e "fonte usb original china" R$30 — MCSP,
-      // 15/12/2026): descarte silencioso, igual à linha de perfume. O registro
-      // já era descartado certo e nunca virava oferta; só gerava "problemas" a
-      // cada lista. Fora do escopo DESCONHECIDO continua indo pra problemas
-      // (pode ser aparelho lido errado, ex.: celular sem armazenamento).
-      const foraConhecido=r.brand==='robo' || r.brand==='cabo' || r.brand==='fonte' || /^(aspirador|robo)\b/.test(nome) || /\b(fone|buds|airdots|cabo|fonte|carregador)\b/.test(nome);
+      // 15/12/2026; caixa de som tipo "caixa de som xiaomi" R$130 — TOP
+      // ELETRÔNICOS, 22/12/2026): descarte silencioso, igual à linha de perfume.
+      // O registro já era descartado certo e nunca virava oferta; só gerava
+      // "problemas" a cada lista. Fora do escopo DESCONHECIDO continua indo pra
+      // problemas (pode ser aparelho lido errado, ex.: celular sem armazenamento).
+      const foraConhecido=r.brand==='robo' || r.brand==='cabo' || r.brand==='fonte' || /^(aspirador|robo)\b/.test(nome) || /\b(fone|buds|airdots|cabo|fonte|carregador|soundbar|speaker)\b/.test(nome) || /\bcaixa\s+(de\s+)?som\b/.test(nome);
       if(!foraConhecido) problemasValidacao.push(`fora do escopo "${r.name}" — R$${r.price} (${r.store||'?'})`);
       continue;
     }

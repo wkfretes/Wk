@@ -176,6 +176,10 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   `CHEGOU SEMI NOVO`), TODA a seção é **Seminovo** — mesmo que as linhas não digam
   nada. O cabeçalho da lista é a fonte da verdade sobre a condição. (A EMILIO SHOP
   faz assim: a lista inteira é seminovo e o cabeçalho é a única marca disso.)
+- **iPhone 14 e iPhone 14 Plus NUNCA são Lacrado** (Walter, 22/12/2026):
+  qualquer oferta desses modelos (só 14 e 14 Plus, não Pro/Pro Max)
+  classificada como Lacrado é na verdade **Seminovo** — ex.: MCSP, iPhone 14
+  128GB "Lacrado" R$ 1.730, mais barato que o seminovo de R$ 1.800.
 - **Lacrado mais barato OU IGUAL ao Seminovo do mesmo produto vira Seminovo.**
   Lacrado de verdade sempre custa MAIS que usado. Ex.: iPhone 15 256GB Preto
   Lacrado R$ 2.750 e o mesmo Seminovo R$ 2.750 → o "Lacrado" é na verdade Seminovo.

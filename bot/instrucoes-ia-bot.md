@@ -341,10 +341,13 @@ Condições possíveis: `Lacrado`, `Seminovo`, `As-is`, `CPO`, `Swap`.
   e carregador também estão FORA (ex.: `"CABO USB C FOXCONN"` R$ 20, `"CABO USB
   ORIGINAL CHINA"` R$ 30 e `"FONTE USB ORIGINAL CHINA"` R$ 30 da MCSP). Caixa
   de som também está FORA (ex.: `"caixa de som xiaomi"` R$ 130 da TOP
-  ELETRÔNICOS, 22/12/2026; vale também soundbar/speaker).
-  Aspirador/robô, fone/buds/airdots, cabo/fonte/carregador e caixa de som são
-  categoria conhecida fora do escopo: descarte em silêncio, NÃO vire registro
-  nem mande para `problemas`.
+  ELETRÔNICOS, 22/12/2026; vale também soundbar/speaker). Veículo elétrico
+  também está FORA (ex.: `"moto eletrica"` R$ 4.750 da Axin Liao, 26/12/2026;
+  vale motocicleta/bicicleta/patinete elétrica) — CUIDADO: `"moto"` sozinho
+  é Motorola (`"moto g06"` é celular), só `"moto elétrica"` é veículo.
+  Aspirador/robô, fone/buds/airdots, cabo/fonte/carregador, caixa de som e
+  veículo elétrico são categoria conhecida fora do escopo: descarte em
+  silêncio, NÃO vire registro nem mande para `problemas`.
   **Linha de perfume se reconhece na hora e se pula inteira** (não vira
   produto, nem cabeçalho, nem continuação de preço): a linha traz gênero
   (`Unissex`/`Masculino`/`Feminino`, com os erros de digitação e as grafias
